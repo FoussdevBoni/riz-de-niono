@@ -1,0 +1,16 @@
+# 12 — Difficultés techniques restantes et propositions
+
+| # | Difficulté | Proposition |
+|---|---|---|
+| D1 | **Cookies entre domaines techniques.** Le frontend (`riz-de-niono.web.app`) et l'API (`riz-de-niono-api.onrender.com`) sont sur des sites différents : le cookie de session est un cookie tiers. Safari (et iOS) le bloque par défaut ; d'autres navigateurs peuvent le faire. | Configuration par variables (`COOKIE_SAMESITE`, `COOKIE_DOMAINE`, `COOKIE_SECURISE`). Cible : `gestion.<domaine>` et `api.<domaine>` (même site) avec `SameSite=Lax`. Tant que les domaines techniques sont utilisés, `SameSite=None; Secure` fonctionne sur Chrome/Firefox mais pas sur Safari. **La V2 ne doit pas être mise en production avant la mise en place du domaine** (ou d'un relais de l'API sous le même domaine que le frontend). L'en-tête `Authorization: Bearer` reste accepté pour les clients non navigateurs (tests, scripts), sans risque CSRF. |
+| D2 | **Approximation de la propagation des régularisations avec un CMP** : l'identité des lots est perdue. | Répartition au prorata des quantités sorties depuis l'entrée (04 §6), déterministe, documentée, testée sur des cas chiffrés ; profondeur limitée ; écart résiduel porté en écarts de la période. |
+| D3 | **Pertes ou inventaires inférieurs aux réservations.** | Réduction automatique des réservations les plus récentes, notification, passage en « à obtenir » (03). À valider avec l'usage réel. |
+| D4 | **Unicité au sein d'un tableau MongoDB.** | Formats dans une collection dédiée avec index composés (03 §3). |
+| D5 | **Atlas M0 sans sauvegarde automatique.** | Sauvegarde EJSON + manifeste d'empreintes, restauration vérifiée (lot 0). Recommandation : passer à un niveau payant avec sauvegardes avant la mise en production V2, ou planifier une sauvegarde quotidienne hors Atlas. |
+| D6 | **`.env` local pointait vers la base de production** (`MONGODB_BASE=riz_de_niono`) : un serveur de développement V2 lancé sans précaution aurait écrit en production. | Garde-fou `BASES_PROTEGEES` (lot 0) et `.env` local basculé sur `riz_de_niono_v2_dev` / `riz_de_niono_v2_tests`. Pour travailler sur la V1, utiliser la branche `v1` et ses propres réglages. |
+| D7 | **Tests d'intégration dépendants d'Atlas** : la CI a besoin d'un accès réseau et d'un secret. | Job CI « intégration » activé seulement si le secret `MONGODB_URI_TESTS` est défini dans GitHub ; typecheck, lint et build tournent toujours. Recommandation : utilisateur Atlas dédié à la CI limité aux bases `_v2_tests`. |
+| D8 | **Valeur des coproduits** non connue au départ. | Mode `non_defini` par défaut, coût inconnu, relance de la répartition quand la valeur est renseignée (04 §5). |
+| D9 | **Paiements V1 migrés vers `paiements`** : les écrans V1 utilisent `/encaissements`. | Routes de compatibilité (façade) jusqu'à la migration du frontend. |
+| D10 | **Limite de débit en mémoire** : valable pour une instance unique (Render gratuit). | Si plusieurs instances : stockage partagé (collection MongoDB avec TTL). |
+| D11 | **Pratiques réelles de M. SACKO non observées.** | Séance de validation avant les lots 3, 4 et 7 (formats réellement vendus, avances, avoirs, frais). |
+| D12 | **Données de démonstration en production.** | Décision avant la bascule ; aucune suppression avant [E]. |
