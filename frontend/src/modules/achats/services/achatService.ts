@@ -11,6 +11,7 @@ export const achatService = {
   creer: (donnees: DonneesAchat) => clientHttp.post<Achat>('/achats', donnees),
   modifier: (id: string, donnees: DonneesAchat) => clientHttp.patch<Achat>(`/achats/${id}`, donnees),
   valider: (id: string) => clientHttp.post<Achat>(`/achats/${id}/validation`),
-  receptionner: (id: string) => clientHttp.post<Achat>(`/achats/${id}/reception`),
+  receptionner: (id: string, demande?: { cle_idempotence: string; lignes: { ligne_id: string; quantite: string }[] }) =>
+    clientHttp.post<Achat>(`/achats/${id}/reception`, demande),
   annuler: (id: string, motif: string) => clientHttp.post<Achat>(`/achats/${id}/annulation`, { motif }),
 };

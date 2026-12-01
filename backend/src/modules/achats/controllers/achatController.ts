@@ -104,7 +104,19 @@ export const achatController = {
   },
 
   async receptionner(requete: Request, reponse: Response) {
-    reponse.json(await achatService.receptionner(lireSession(reponse), lireIdentifiant(requete.params.id)));
+    const donnees = lireCorps(requete.body ?? {});
+    const lignes = lireListe(donnees, 'lignes');
+    const demande = lignes === undefined ? undefined : {
+      cle_idempotence: obligatoire(lireChaine(donnees, 'cle_idempotence', { max: 100 }), 'cle_idempotence'),
+      lignes: lignes.map((element) => {
+        const ligne = lireCorps(element);
+        return {
+          ligne_id: obligatoire(lireObjectId(ligne, 'ligne_id'), 'ligne_id'),
+          quantite: obligatoire(lireQuantite(ligne, 'quantite'), 'quantite'),
+        };
+      }),
+    };
+    reponse.json(await achatService.receptionner(lireSession(reponse), lireIdentifiant(requete.params.id), demande));
   },
 
   async annuler(requete: Request, reponse: Response) {

@@ -1,7 +1,7 @@
 import type { StatutOperation } from '../../production/productions/types/productionTypes';
 import type { Activite } from '../../profil/types/profilTypes';
 
-export type StatutReception = 'en_cours' | 'recu';
+export type StatutReception = 'en_cours' | 'partiel' | 'recu';
 
 export interface LigneAchat {
   ligne_id: string;
@@ -10,6 +10,7 @@ export interface LigneAchat {
   produit_id: string | null;
   produit_nom?: string | null;
   quantite: string;
+  quantite_recue: string;
   prix_unitaire: string;
   montant: string;
 }

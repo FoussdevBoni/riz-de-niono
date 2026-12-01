@@ -44,7 +44,7 @@ export const achatSchema = new Schema(
     date_paiement_prevue: { type: Date, default: null },
     /** Réceptions successives (docs/v2/06 §9) et retours au fournisseur (§10). */
     receptions: {
-      type: [{ _id: false, reception_id: Schema.Types.ObjectId, date: Date, par_id: Schema.Types.ObjectId, lignes: [{ _id: false, ligne_id: Schema.Types.ObjectId, quantite: Schema.Types.Decimal128 }] }],
+      type: [{ _id: false, reception_id: Schema.Types.ObjectId, date: Date, cle_idempotence: String, par_id: Schema.Types.ObjectId, lignes: [{ _id: false, ligne_id: Schema.Types.ObjectId, quantite: Schema.Types.Decimal128 }] }],
       default: [],
     },
     retours: {

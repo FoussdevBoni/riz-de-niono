@@ -21,7 +21,7 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 - Lot 0 : fondations et sécurité (voir 13).
 - Formats de vente (`formats_produits`, format d'origine créé avec le produit, routes `/produits/:id/formats`).
 - Stock par (produit, format) : présent, réservé, libre, parts de coût connu / provisoire / inconnu, CMP au prorata ; mouvements enrichis ; migration `001` appliquée sur dev et tests.
-- Réservations (sacs puis vrac pour sacs à préparer, réajustement après baisse), commandes V2 (réservation à la création, « réserver ce qui manque », livraisons partielles `POST /commandes-clients/:id/livraisons`, reliquat), livraisons (`/livraisons`, annulation tracée), une vente par livraison ; migration `002` appliquée sur **dev uniquement**.
+- Réservations (sacs puis vrac pour sacs à préparer, réajustement après baisse), commandes V2 (réservation à la création, « réserver ce qui manque », livraisons partielles `POST /commandes-clients/:id/livraisons`, reliquat), livraisons (`/livraisons`, annulation tracée), une vente par livraison ; migration `002` appliquée sur dev et tests.
 - Paiements reçus : avances sur commande ou client, affectation automatique chronologique à la livraison, affectation manuelle (`/encaissements/:id/affectations`).
 - Mise en sacs / vidage / changement de format avec transfert de valeur et de réservation (`/stock/conditionnements`), stock initial (`/stock/initial`), stock par produits (`/stock/par-produits`).
 - Clients et fournisseurs enrichis : téléphone E.164, e-mail, recherche `?q=`, rapprochement (`/rapprochement`).
@@ -31,13 +31,14 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 - Nouveaux modules de permission : devis, conditionnements, avoirs, retours_fournisseurs, site_web, messages_site, rapports.
 - Achats : schéma préparé (format par ligne, quantités reçues/retournées, réceptions et retours en sous-documents) ; règlement validé dans une transaction (`enregistrerValideDansTransaction`).
 - A3 : l'API et les pages « Opérations générales » couvrent les achats et dépenses sans activité, avec un droit explicite sur l'utilisateur. Les règlements fournisseurs héritent du périmètre de l'achat. Le filtre `activite=general` cible ces opérations. Le formulaire utilisateur expose le droit. La migration 003 attribue le droit aux administrateurs existants sans écraser une attribution explicite.
-- Vérifications A3 : test ciblé des achats et règlements généraux réussi sur `riz_de_niono_v2_tests`. Migration 003 simulée sur `riz_de_niono_v2_dev`. Parcours des dépenses générales à vérifier de bout en bout.
+- Vérifications A3 : test ciblé des achats et règlements généraux réussi sur `riz_de_niono_v2_tests`. Migration 003 appliquée sur dev et tests après sauvegardes et contrôle des empreintes. Parcours des dépenses générales à vérifier de bout en bout.
 - Démarrage de l'API rétabli après correction des sous-schémas Mongoose des conditionnements et des avoirs.
+- Réceptions d'achat par lots depuis la fiche. Les quantités, les entrées en stock valorisées et le journal sont enregistrés en une transaction. Le test ciblé vérifie le reliquat, le dépassement et l'absence d'entrée en double après reprise.
 
 ## Reste à faire
 
-- Achats : logique des réceptions partielles, achat complet (réception + paiement), retours fournisseurs, routes.
-- Migration 002 sur la base de tests ; vérification et application de la migration 003 sur les bases V2 ; migration des droits (nouveaux modules dans les rôles existants).
+- Achats : sélection du format, achat complet (réception + paiement), retours fournisseurs.
+- Migration des droits (nouveaux modules dans les rôles existants).
 - Tests d'intégration des nouveaux parcours ; non-régression complète (les tests V1 de commandes/encaissements doivent être revus après les changements).
 - Dépenses payées en plusieurs fois, opérations agricoles sans campagne + rattachement, transformation enrichie (plusieurs sorties, mise en sacs, frais), valorisation des récoltes et régularisations, rapports.
 - Transverses : notifications, recherche globale, documents PDF, journal lisible, modèles de droits.

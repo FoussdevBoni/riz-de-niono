@@ -3,6 +3,7 @@ import type { StatutReception } from '../types/achatTypes';
 
 export const STATUTS_RECEPTION: Record<StatutReception, { libelle: string; ton: TonPastille }> = {
   en_cours: { libelle: 'À réceptionner', ton: 'attention' },
+  partiel: { libelle: 'Reçu en partie', ton: 'attention' },
   recu: { libelle: 'Reçu', ton: 'succes' },
 };
 

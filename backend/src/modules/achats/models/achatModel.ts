@@ -9,6 +9,7 @@ export interface DocumentLigneAchat {
   libelle: string;
   produit_id: Types.ObjectId | null;
   quantite: Types.Decimal128;
+  quantite_recue?: Types.Decimal128;
   prix_unitaire: Types.Decimal128;
 }
 
@@ -24,6 +25,7 @@ export interface DocumentAchat {
   montant_total: Types.Decimal128;
   montant_regle: Types.Decimal128;
   statut_reception: StatutReception | null;
+  receptions?: { cle_idempotence?: string; lignes: { ligne_id: Types.ObjectId; quantite: Types.Decimal128 }[] }[];
   recu_at: Date | null;
   recu_par_id: Types.ObjectId | null;
   statut: StatutOperation;

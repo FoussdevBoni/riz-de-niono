@@ -35,7 +35,7 @@ type Action = 'valider' | 'receptionner' | 'annuler';
 
 const TEXTES: Record<Action, { titre: string; confirmer: string }> = {
   valider: { titre: 'Valider l’achat ?', confirmer: 'Valider' },
-  receptionner: { titre: 'Marquer l’achat comme reçu ?', confirmer: 'Marquer comme reçu' },
+  receptionner: { titre: 'Réceptionner les articles', confirmer: 'Enregistrer la réception' },
   annuler: { titre: 'Annuler l’achat ?', confirmer: 'Annuler l’achat' },
 };
 
@@ -53,6 +53,9 @@ export function AchatPage() {
   const [message, setMessage] = useState(messageInitial);
   const actionListe = useActionListe<Action>(['valider', 'annuler', 'receptionner']);
   const [action, setAction] = useState<Action | null>(actionListe);
+  const [partielle, setPartielle] = useState(false);
+  const [quantitesRecues, setQuantitesRecues] = useState<Record<string, string>>({});
+  const [cleReception, setCleReception] = useState(() => crypto.randomUUID());
   const requete = useRequete((signal) => achatService.consulter(id, signal), [id]);
   const achat = requete.donnees;
   const enProduction = achat?.activite === 'production';
@@ -63,7 +66,8 @@ export function AchatPage() {
   const unites = useUnitesReference(achat?.activite === 'transformation' ? profil : null);
   const reglements = useReglementsAchat(profil, id, achat?.updated_at);
   const consulteStock = possedePermission(profil, 'stock');
-  const mouvements = useMouvementsOrigine(achat?.recu_at ? { type: 'achat', id, version: achat.updated_at } : null, consulteStock);
+  const aRecu = achat?.statut_reception === 'partiel' || achat?.statut_reception === 'recu';
+  const mouvements = useMouvementsOrigine(achat && aRecu ? { type: 'achat', id, version: achat.updated_at } : null, consulteStock);
 
   const peutValider = possedePermission(profil, 'achats', 'validation');
   const peutRegler =
@@ -75,7 +79,15 @@ export function AchatPage() {
   async function executer(choix: Action, motif: string) {
     try {
       if (choix === 'valider') await achatService.valider(id);
-      else if (choix === 'receptionner') await achatService.receptionner(id);
+      else if (choix === 'receptionner') {
+        const lignes = Object.entries(quantitesRecues)
+          .filter(([, valeur]) => valeur.trim() && Number(valeur.replace(',', '.')) !== 0)
+          .map(([ligne_id, valeur]) => ({ ligne_id, quantite: valeur.trim().replace(',', '.') }));
+        await achatService.receptionner(id, partielle ? { cle_idempotence: cleReception, lignes } : undefined);
+        setPartielle(false);
+        setQuantitesRecues({});
+        setCleReception(crypto.randomUUID());
+      }
       else await achatService.annuler(id, motif);
     } catch (cause) {
       if (codeErreur(cause) === 'stock_insuffisant') {
@@ -95,7 +107,7 @@ export function AchatPage() {
       choix === 'valider'
         ? 'Achat validé.'
         : choix === 'receptionner'
-          ? 'Achat reçu : les articles stockables sont entrés en stock.'
+          ? 'Réception enregistrée. Les quantités reçues sont entrées en stock.'
           : 'Achat annulé.',
     );
     requete.recharger();
@@ -125,9 +137,9 @@ export function AchatPage() {
                   Valider
                 </button>
               )}
-              {achat.statut === 'validee' && achat.statut_reception === 'en_cours' && peutValider && (
+              {achat.statut === 'validee' && (achat.statut_reception === 'en_cours' || achat.statut_reception === 'partiel') && peutValider && (
                 <button type="button" className="bouton" onClick={() => setAction('receptionner')}>
-                  Marquer comme reçu
+                  Réceptionner
                 </button>
               )}
               {achat.statut !== 'annulee' && peutValider && (
@@ -316,11 +328,30 @@ export function AchatPage() {
                 ? 'L’achat ne sera plus modifiable. Ses articles stockables seront à réceptionner pour entrer en stock.'
                 : 'L’achat ne sera plus modifiable. Il ne comporte pas d’article stockable.'
               : action === 'receptionner'
-                ? 'Les articles stockables entreront en stock, une seule fois.'
-                : achat.statut_reception === 'recu'
+                ? 'Toutes les quantités restantes seront reçues, sauf si vous indiquez les quantités par article.'
+                : aRecu
                   ? 'L’achat reste dans l’historique et les quantités reçues sortent du stock, si le stock le permet. Un achat réglé exige d’abord l’annulation de ses règlements.'
                   : 'L’achat reste dans l’historique. Un achat réglé exige d’abord l’annulation de ses règlements.'}
           </p>
+          {action === 'receptionner' && (
+            <fieldset className="champ champ-cases">
+              <legend className="champ__libelle">Quantités reçues</legend>
+              <label className="champ-cases__option">
+                <input type="checkbox" checked={partielle} onChange={(event) => setPartielle(event.target.checked)} />
+                <span>Saisir les quantités par article</span>
+              </label>
+              {partielle && achat.lignes.filter((ligne) => produit(ligne.produit_id)?.stockable).map((ligne) => (
+                <label key={ligne.ligne_id} className="champ">
+                  <span className="champ__libelle">{ligne.libelle} · {ligne.quantite_recue} sur {ligne.quantite} reçus</span>
+                  <input
+                    inputMode="decimal"
+                    value={quantitesRecues[ligne.ligne_id] ?? ''}
+                    onChange={(event) => setQuantitesRecues((actuel) => ({ ...actuel, [ligne.ligne_id]: event.target.value }))}
+                  />
+                </label>
+              ))}
+            </fieldset>
+          )}
         </DialogueAction>
       )}
     </section>

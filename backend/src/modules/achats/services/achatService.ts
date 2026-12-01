@@ -38,7 +38,7 @@ export interface AchatPublic {
   site_id: string | null;
   campagne_id: string | null;
   unite_transformation_id: string | null;
-  lignes: { ligne_id: string; libelle: string; produit_id: string | null; quantite: string; prix_unitaire: string; montant: string }[];
+  lignes: { ligne_id: string; libelle: string; produit_id: string | null; quantite: string; quantite_recue: string; prix_unitaire: string; montant: string }[];
   montant_total: string;
   /** Somme des règlements validés. */
   montant_regle: string;
@@ -87,6 +87,7 @@ function formater(achat: DocumentAchat): AchatPublic {
         libelle: ligne.libelle,
         produit_id: versChaine(ligne.produit_id),
         quantite,
+        quantite_recue: depuisDecimal(ligne.quantite_recue) ?? (achat.statut_reception === 'recu' && ligne.produit_id ? quantite : '0'),
         prix_unitaire: prixUnitaire,
         montant: decimal.multiplier(quantite, prixUnitaire),
       };
@@ -358,37 +359,85 @@ export const achatService = {
     return terminerTransition(contexte, id, (a) => a.statut === 'validee');
   },
 
-  /**
-   * Réception depuis la fiche d'achat : en_cours → recu, et une entrée en stock par ligne stockable,
-   * dans la même transaction. Une réception répétée ou simultanée ne crée qu'une entrée par ligne.
-   */
-  async receptionner(contexte: ContexteSession, id: string): Promise<AchatPublic> {
-    const achat = await trouverVisible(contexte, id);
-    if (achat.statut !== 'validee') throw erreurAchatNonValide(achat.statut);
-    if (achat.statut_reception === 'recu') return formater(achat);
-    if (achat.statut_reception !== 'en_cours') {
-      throw erreurs.conflit('reception_sans_objet', 'Cet achat ne comporte aucun article stockable à réceptionner.');
+  /** Enregistre les quantités d'une réception et leurs entrées valorisées dans la même transaction. */
+  async receptionner(
+    contexte: ContexteSession,
+    id: string,
+    demande?: { lignes: { ligne_id: string; quantite: string }[]; cle_idempotence: string },
+  ): Promise<AchatPublic> {
+    if (demande && (!demande.lignes.length || new Set(demande.lignes.map((l) => l.ligne_id)).size !== demande.lignes.length)) {
+      throw erreurs.donneesInvalides('Indiquez une quantité pour chaque ligne réceptionnée, sans doublon.', { champ: 'lignes' });
     }
-    const lignes = achat.lignes.filter((ligne) => ligne.produit_id);
-    const stockables = await produitService.lireStockables(lignes.map((ligne) => String(ligne.produit_id)));
-
     await executerTransaction(async (session) => {
-      const reservation = await AchatModel.updateOne(
-        { _id: id, statut: 'validee', statut_reception: 'en_cours' },
-        { $set: { statut_reception: 'recu', recu_at: new Date(), recu_par_id: contexte.utilisateur_id } },
+      const achat = await AchatModel.findById(id).session(session).lean<DocumentAchat>();
+      if (!achat || !estVisible(contexte, achat)) throw erreurs.ressourceIntrouvable('Achat introuvable.');
+      if (achat.statut !== 'validee') throw erreurAchatNonValide(achat.statut);
+      const existante = demande && achat.receptions?.find((r) => r.cle_idempotence === demande.cle_idempotence);
+      if (existante && demande) {
+        const conforme = existante.lignes.length === demande.lignes.length && demande.lignes.every((ligne) =>
+          existante.lignes.some((l) => String(l.ligne_id) === ligne.ligne_id && decimal.comparer(depuisDecimal(l.quantite)!, ligne.quantite) === 0),
+        );
+        if (!conforme) throw erreurs.conflit('cle_idempotence_reutilisee', 'Cette clé correspond à une autre réception.');
+        return;
+      }
+      if (achat.statut_reception === 'recu' && !demande) return;
+      if (achat.statut_reception !== 'en_cours' && achat.statut_reception !== 'partiel') {
+        throw erreurs.conflit('reception_sans_objet', 'Cet achat n’a plus d’articles à réceptionner.');
+      }
+      const produits = achat.lignes.flatMap((l) => l.produit_id ? [String(l.produit_id)] : []);
+      const stockables = await produitService.lireStockables(produits);
+      const lignesStockables = achat.lignes.filter((l) => l.produit_id && stockables.has(String(l.produit_id)));
+      const restant = new Map(lignesStockables.map((l) => [
+        String(l.ligne_id),
+        decimal.soustraire(depuisDecimal(l.quantite)!, depuisDecimal(l.quantite_recue) ?? '0'),
+      ]));
+      const lignes = demande?.lignes ?? Array.from(restant, ([ligne_id, quantite]) => ({ ligne_id, quantite }))
+        .filter((l) => decimal.comparer(l.quantite, '0') > 0);
+      const quantites = new Map(lignes.map((l) => [l.ligne_id, l.quantite]));
+      if (!lignes.length) {
+        throw erreurs.conflit('reception_sans_objet', 'Cet achat n’a plus d’articles à réceptionner.');
+      }
+      for (const { ligne_id, quantite } of lignes) {
+        const disponible = restant.get(ligne_id);
+        if (disponible === undefined || decimal.comparer(quantite, '0') <= 0 || decimal.comparer(quantite, disponible) > 0) {
+          throw erreurs.donneesInvalides('Vérifiez la ligne et la quantité restante à réceptionner.', { champ: 'lignes' });
+        }
+      }
+      const complete = Array.from(restant, ([ligneId, q]) => decimal.comparer(q, quantites.get(ligneId) ?? '0') === 0).every(Boolean);
+      const receptionId = new Types.ObjectId();
+      const date = new Date();
+      await AchatModel.updateOne(
+        { _id: id },
+        {
+          $set: {
+            lignes: achat.lignes.map((l) => ({
+              ...l,
+              quantite_recue: versDecimal(decimal.additionner(depuisDecimal(l.quantite_recue) ?? '0', quantites.get(String(l.ligne_id)) ?? '0')),
+            })),
+            statut_reception: complete ? 'recu' : 'partiel',
+            ...(complete ? { recu_at: date, recu_par_id: contexte.utilisateur_id } : {}),
+          },
+          $push: { receptions: {
+            reception_id: receptionId, date, par_id: contexte.utilisateur_id, cle_idempotence: demande?.cle_idempotence,
+            lignes: lignes.map((l) => ({ ...l, quantite: versDecimal(l.quantite) })),
+          } },
+        },
         { session },
       );
-      if (reservation.matchedCount === 0) return;
       await stockService.enregistrerMouvements(
         { type: 'achat', id },
-        lignes
-          .filter((ligne) => stockables.has(String(ligne.produit_id)))
-          .map((ligne) => ({
-            produit_id: String(ligne.produit_id),
+        lignesStockables.flatMap((l) => {
+          const ligneId = String(l.ligne_id);
+          const quantite = quantites.get(ligneId);
+          return quantite ? [{
+            produit_id: String(l.produit_id),
             sens: 'entree' as const,
-            quantite: depuisDecimal(ligne.quantite)!,
-            ligne_id: String(ligne.ligne_id),
-          })),
+            quantite,
+            ligne_id: ligneId,
+            cle_suffixe: String(receptionId),
+            cout: { statut: 'connu' as const, valeur: decimal.multiplier(quantite, depuisDecimal(l.prix_unitaire)!) },
+          }] : [];
+        }),
         contexte,
         session,
       );
@@ -397,7 +446,7 @@ export const achatService = {
         session,
       );
     });
-    return terminerTransition(contexte, id, (a) => a.statut_reception === 'recu');
+    return achatService.consulter(contexte, id);
   },
 
   /**
@@ -419,7 +468,7 @@ export const achatService = {
     await executerTransaction(async (session) => {
       // La condition sur montant_regle sérialise l'annulation avec une validation de règlement concurrente.
       const reservation = await AchatModel.updateOne(
-        { _id: id, statut: achat.statut, montant_regle: { $lte: versDecimal('0') } },
+        { _id: id, statut: achat.statut, statut_reception: achat.statut_reception, montant_regle: { $lte: versDecimal('0') } },
         { $set: { statut: 'annulee', motif_annulation: motif, annulee_at: new Date(), annulee_par_id: contexte.utilisateur_id } },
         { session },
       );
@@ -428,7 +477,7 @@ export const achatService = {
         verifierNonRegle(depuisDecimal(actuel?.montant_regle));
         return;
       }
-      if (achat.statut_reception === 'recu') {
+      if (achat.statut_reception === 'recu' || achat.statut_reception === 'partiel') {
         await stockService.contrepasserOrigine({ type: 'achat', id }, motif, contexte, session);
       }
       await journalOperationService.enregistrer(

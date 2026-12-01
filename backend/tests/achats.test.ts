@@ -154,6 +154,7 @@ after(async () => {
   await base.collection('operations_agricoles').deleteMany({ campagne_id: { $in: campagnes } });
   await base.collection('mouvements_stock').deleteMany({ produit_id: { $in: produits } });
   await base.collection('stocks').deleteMany({ produit_id: { $in: produits } });
+  await base.collection('formats_produits').deleteMany({ produit_id: { $in: produits } });
   for (const collection of ['categories_produits', 'produits', 'sites_production', 'campagnes_agricoles', 'types_operations_agricoles', 'unites_transformation']) {
     documents.push(...(await idsDe(collection, { code: motif })));
     await base.collection(collection).deleteMany({ code: motif });
@@ -338,7 +339,7 @@ describe('Annulations', () => {
   });
 });
 
-it('A3 protège les achats et règlements sans activité', async () => {
+it('V2 protège les achats et règlements sans activité', async () => {
   const fournisseur = attendu(await appel('POST', '/fournisseurs', jetonAdmin, { nom: `${prefixe} Fournisseur général` }), 201).corps;
   const donnees = { fournisseur_id: fournisseur._id, date_achat: '2026-06-10', lignes: [ligneTransport] };
   const achat = attendu(await appel('POST', '/achats', jetonAdmin, donnees), 201).corps;
@@ -352,6 +353,28 @@ it('A3 protège les achats et règlements sans activité', async () => {
   const reglement = attendu(await appel('GET', `/reglements-fournisseurs/${reglementId}`, jetonAdmin), 200).corps;
   assert.equal(reglement.activite, null);
   attendu(await appel('GET', `/reglements-fournisseurs/${reglementId}`, jetonTransformation), 404);
+});
+
+it('V2 réceptionne par lots et ne rejoue pas les entrées de stock', async () => {
+  const fournisseur = attendu(await appel('POST', '/fournisseurs', jetonAdmin, { nom: `${prefixe} Réception par lots` }), 201).corps;
+  const achat = attendu(await creerAchat({
+    fournisseur_id: fournisseur._id, lignes: [ligneEngrais('5')], site_id: ref.siteA, campagne_id: ref.campagne,
+  }), 201).corps;
+  const chemin = `/achats/${achat._id}/reception`;
+  const ligne_id = achat.lignes[0].ligne_id;
+  const premiere = { cle_idempotence: 'premiere-reception', lignes: [{ ligne_id, quantite: '2' }] };
+  attendu(await appel('POST', `/achats/${achat._id}/validation`, jetonAdmin), 200);
+  const partiel = attendu(await appel('POST', chemin, jetonAdmin, premiere), 200).corps;
+  assert.equal(partiel.statut_reception, 'partiel');
+  assert.equal(partiel.lignes[0].quantite_recue, '2');
+  attendu(await appel('POST', chemin, jetonAdmin, premiere), 200);
+  attendu(await appel('POST', chemin, jetonAdmin, { ...premiere, lignes: [{ ligne_id, quantite: '1' }] }), 409);
+  attendu(await appel('POST', chemin, jetonAdmin, { cle_idempotence: 'trop', lignes: [{ ligne_id, quantite: '4' }] }), 422);
+  const complet = attendu(await appel('POST', chemin, jetonAdmin), 200).corps;
+  assert.equal(complet.statut_reception, 'recu');
+  assert.equal(complet.lignes[0].quantite_recue, '5');
+  const mouvements = await mouvementsAchat(achat._id, ref.engrais);
+  assert.deepEqual(mouvements.map((m: { quantite: string }) => Number(m.quantite)).sort(), [2, 3]);
 });
 
 describe('Contrôles de saisie et périmètre', () => {

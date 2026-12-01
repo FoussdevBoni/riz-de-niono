@@ -23,7 +23,7 @@ const REGLES = {
   standard,
   achats: ({ statut, statut_reception }) => [
     ...standard({ statut }),
-    ...(statut === 'validee' && statut_reception === 'en_cours' ? ['receptionner' as const] : []),
+    ...(statut === 'validee' && (statut_reception === 'en_cours' || statut_reception === 'partiel') ? ['receptionner' as const] : []),
   ],
   ventes: (ligne) => standard(ligne).filter((action) => action !== 'annuler' || ligne.commande_id === null),
   commandes: ({ statut }) => statut === 'en_cours' ? ['expedier', 'livrer', 'annuler'] : statut === 'en_expedition' ? ['livrer', 'annuler'] : [],
