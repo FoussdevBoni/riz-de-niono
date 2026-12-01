@@ -78,8 +78,8 @@ export interface DonneesVente {
 
 const versChaine = (id: unknown) => (id ? String(id) : null);
 
-function situation(total: string, encaisse: string, retours: string): SituationVente {
-  const solde = decimal.soustraire(total, decimal.additionner(encaisse, retours));
+function situation(total: string, encaisse: string, retours: string, avoirsEmis = '0'): SituationVente {
+  const solde = decimal.additionner(decimal.soustraire(total, decimal.additionner(encaisse, retours)), avoirsEmis);
   return {
     montant_total: decimal.normaliser(total),
     montant_encaisse: decimal.normaliser(encaisse),
@@ -89,11 +89,12 @@ function situation(total: string, encaisse: string, retours: string): SituationV
   };
 }
 
-function situationDe(vente: Pick<DocumentVente, 'montant_total' | 'montant_encaisse' | 'montant_retours'>): SituationVente {
+function situationDe(vente: Pick<DocumentVente, 'montant_total' | 'montant_encaisse' | 'montant_retours' | 'montant_avoirs_emis'>): SituationVente {
   return situation(
     depuisDecimal(vente.montant_total) ?? '0',
     depuisDecimal(vente.montant_encaisse) ?? '0',
     depuisDecimal(vente.montant_retours) ?? '0',
+    depuisDecimal(vente.montant_avoirs_emis ?? null) ?? '0',
   );
 }
 
@@ -223,6 +224,45 @@ export const venteService = {
 
   async consulter(contexte: ContexteSession, id: string): Promise<VentePublique> {
     return formater(await trouverVisible(contexte, id));
+  },
+
+  /**
+   * Vente directe validée dans une transaction existante (vente rapide) : création, sorties de stock, journal.
+   */
+  async creerValideeDansTransaction(
+    contexte: ContexteSession,
+    donnees: { client_id: string; activite: ActiviteVente; date_vente: Date; lignes: LigneTarifee[]; cle_idempotence?: string | null },
+    session: ClientSession,
+  ): Promise<string> {
+    verifierActivite(contexte, donnees.activite);
+    const maintenant = new Date();
+    const lignes = donnees.lignes.map((ligne) => ({ ...ligne, ligne_id: String(new Types.ObjectId()) }));
+    const [vente] = await VenteModel.create(
+      [
+        {
+          client_id: donnees.client_id,
+          commande_id: null,
+          activite: donnees.activite,
+          date_vente: donnees.date_vente,
+          lignes: versLignes(lignes),
+          montant_total: versDecimal(montantTotal(lignes)),
+          statut: 'validee',
+          validated_at: maintenant,
+          validated_by_id: contexte.utilisateur_id,
+          cle_idempotence: donnees.cle_idempotence ?? null,
+        },
+      ],
+      { session },
+    );
+    const id = String(vente._id);
+    await sortirDuStock(contexte, id, lignes, session);
+    await journalOperationService.enregistrer({ utilisateur_id: contexte.utilisateur_id, action: 'creation', collection: 'ventes', document_id: id }, session);
+    return id;
+  },
+
+  async trouverParCle(cle: string): Promise<string | null> {
+    const vente = await VenteModel.findOne({ cle_idempotence: cle }, { _id: 1 }).lean<{ _id: Types.ObjectId }>();
+    return vente ? String(vente._id) : null;
   },
 
   /** Vente directe, créée en brouillon. */
@@ -508,7 +548,7 @@ export const venteService = {
   },
 
   async lireSituation(venteId: string, session?: ClientSession): Promise<SituationVente> {
-    const vente = await VenteModel.findById(venteId, { montant_total: 1, montant_encaisse: 1, montant_retours: 1 }, { session }).lean<DocumentVente>();
+    const vente = await VenteModel.findById(venteId, { montant_total: 1, montant_encaisse: 1, montant_retours: 1, montant_avoirs_emis: 1 }, { session }).lean<DocumentVente>();
     return vente ? situationDe(vente) : situation('0', '0', '0');
   },
 
@@ -544,6 +584,14 @@ export const venteService = {
         champ: 'montant',
         solde: decimal.additionner(apres.solde, montant),
       });
+    }
+  },
+
+  /** Trop-perçu converti en avoir : ne peut pas dépasser le trop-perçu actuel de la vente. */
+  async imputerAvoirEmis(venteId: string, montant: string, session: ClientSession): Promise<void> {
+    const vente = await imputer(venteId, { montant_avoirs_emis: versDecimal(montant) }, [], session);
+    if (decimal.comparer(montant, '0') > 0 && decimal.comparer(situationDe(vente).solde, '0') > 0) {
+      throw erreurs.conflit('avoir_superieur_au_trop_percu', 'L’avoir dépasse ce que le client a payé en trop sur cette vente.');
     }
   },
 

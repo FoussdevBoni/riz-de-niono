@@ -16,5 +16,6 @@ export const clientRoutes = Router();
 clientRoutes.use(verificationSessionMiddleware, exigerUneActivite(['production', 'commercialisation']));
 clientRoutes.get('/', exigerPermission('clients', 'consultation'), clientController.lister);
 clientRoutes.post('/', exigerPermission('clients', 'saisie'), clientController.creer);
+clientRoutes.get('/rapprochement', exigerPermission('clients', 'consultation'), clientController.rapprocher);
 clientRoutes.get('/:id', exigerPermission('clients', 'consultation'), clientController.consulter);
 clientRoutes.patch('/:id', exigerPermission('clients', 'saisie'), clientController.modifier);

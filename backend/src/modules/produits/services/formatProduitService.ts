@@ -8,7 +8,8 @@ import type { ContexteSession } from '../../authentification/services/authentifi
 import { journalOperationService } from '../../journal-operations/services/journalOperationService.js';
 import { FormatProduitModel, type DocumentFormatProduit } from '../models/formatProduitModel.js';
 import { ProduitModel, type DocumentProduit } from '../models/produitModel.js';
-import type { TypeFormat } from '../schemas/formatProduitSchema.js';
+import { TYPES_FORMAT, type TypeFormat } from '../schemas/formatProduitSchema.js';
+export { TYPES_FORMAT };
 
 export interface FormatProduitPublic {
   _id: string;

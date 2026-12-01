@@ -19,5 +19,6 @@ encaissementRoutes.get('/', exigerPermission(MODULE, 'consultation'), encaisseme
 encaissementRoutes.post('/', exigerPermission(MODULE, 'saisie'), encaissementController.creer);
 encaissementRoutes.get('/:id', exigerPermission(MODULE, 'consultation'), encaissementController.consulter);
 encaissementRoutes.patch('/:id', exigerPermission(MODULE, 'saisie'), encaissementController.modifier);
+encaissementRoutes.post('/:id/affectations', exigerPermission(MODULE, 'validation'), encaissementController.affecter);
 encaissementRoutes.post('/:id/validation', exigerPermission(MODULE, 'validation'), encaissementController.valider);
 encaissementRoutes.post('/:id/annulation', exigerPermission(MODULE, 'validation'), encaissementController.annuler);

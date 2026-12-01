@@ -20,6 +20,9 @@ export interface DocumentRetourClient {
   date_retour: Date;
   lignes: DocumentLigneRetour[];
   montant: Types.Decimal128;
+  traitement?: 'aucun' | 'avoir' | 'remboursement';
+  mode_remboursement?: string | null;
+  avoir_id?: Types.ObjectId | null;
   statut: StatutOperation;
   validated_at: Date | null;
   validated_by_id: Types.ObjectId | null;

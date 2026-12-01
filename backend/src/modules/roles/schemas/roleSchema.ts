@@ -33,6 +33,14 @@ export const MODULES_PERMISSIONS = [
   'encaissements',
   'retours_clients',
   'tableau_de_bord_commercialisation',
+  // V2 (docs/v2/08 §6)
+  'devis',
+  'conditionnements',
+  'avoirs',
+  'retours_fournisseurs',
+  'site_web',
+  'messages_site',
+  'rapports',
 ] as const;
 
 /** Actions attribuables par module (document 01, Rôles et permissions). */

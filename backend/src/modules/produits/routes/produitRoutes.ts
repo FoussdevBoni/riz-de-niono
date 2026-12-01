@@ -15,3 +15,6 @@ produitRoutes.get('/code-propose', exigerPermission('produits', 'saisie'), produ
 produitRoutes.post('/', exigerPermission('produits', 'saisie'), produitController.creer);
 produitRoutes.get('/:id', exigerPermission('produits', 'consultation'), produitController.consulter);
 produitRoutes.patch('/:id', exigerPermission('produits', 'saisie'), produitController.modifier);
+produitRoutes.get('/:id/formats', exigerPermission('produits', 'consultation'), produitController.listerFormats);
+produitRoutes.post('/:id/formats', exigerPermission('produits', 'saisie'), produitController.creerFormat);
+produitRoutes.patch('/:id/formats/:formatId', exigerPermission('produits', 'saisie'), produitController.modifierFormat);

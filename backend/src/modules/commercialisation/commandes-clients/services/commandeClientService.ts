@@ -250,7 +250,7 @@ export const commandeClientService = {
 
   /** Confirme la commande et réserve aussitôt le stock libre ; dans la session fournie (conversion d'un devis). */
   async creer(contexte: ContexteSession, donnees: Required<Pick<DonneesCommandeClient, 'client_id' | 'date_commande' | 'lignes'>> & DonneesCommandeClient, sessionExterne?: ClientSession): Promise<FicheCommandeClient> {
-    await clientService.verifierClientAttribuable(donnees.client_id);
+    await clientService.verifierClientAttribuable(donnees.client_id, sessionExterne);
     const preparees = await lignesPreparees(donnees.lignes);
     const executer = async (session: ClientSession) => {
       if (donnees.cle_idempotence) {

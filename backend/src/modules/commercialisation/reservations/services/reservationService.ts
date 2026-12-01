@@ -247,6 +247,18 @@ export const reservationService = {
     return [...commandes];
   },
 
+  /** Libère les réservations créées par une opération (mise en sacs annulée). */
+  async libererParOrigine(origineId: string, session: ClientSession): Promise<void> {
+    const reservations = await reservationService.lireActives({ reservation_origine_id: new Types.ObjectId(origineId) }, session);
+    for (const reservation of reservations) {
+      const restant = restantReservation(reservation);
+      if (decimal.comparer(restant, ZERO) > 0) {
+        await stockService.libererQuantite(String(reservation.produit_id), String(reservation.format_id), restant, session);
+        await incrementer(reservation._id, 'quantite_liberee', restant, session);
+      }
+    }
+  },
+
   /** Réservé (format demandé) et à préparer (vrac réservé, converti en unités demandées) par ligne. */
   async situationCommande(commandeId: string, session?: ClientSession): Promise<Map<string, SituationLigne>> {
     const reservations = await reservationService.lireActives({ commande_id: new Types.ObjectId(commandeId) }, session);

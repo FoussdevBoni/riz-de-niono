@@ -25,6 +25,7 @@ export interface DocumentVente {
   montant_total: Types.Decimal128;
   montant_encaisse: Types.Decimal128;
   montant_retours: Types.Decimal128;
+  montant_avoirs_emis?: Types.Decimal128;
   statut: StatutOperation;
   validated_at: Date | null;
   validated_by_id: Types.ObjectId | null;

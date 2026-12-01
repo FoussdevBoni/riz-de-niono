@@ -12,5 +12,6 @@ export const fournisseurRoutes = Router();
 fournisseurRoutes.use(verificationSessionMiddleware);
 fournisseurRoutes.get('/', exigerPermission('fournisseurs', 'consultation'), fournisseurController.lister);
 fournisseurRoutes.post('/', exigerPermission('fournisseurs', 'saisie'), fournisseurController.creer);
+fournisseurRoutes.get('/rapprochement', exigerPermission('fournisseurs', 'consultation'), fournisseurController.rapprocher);
 fournisseurRoutes.get('/:id', exigerPermission('fournisseurs', 'consultation'), fournisseurController.consulter);
 fournisseurRoutes.patch('/:id', exigerPermission('fournisseurs', 'saisie'), fournisseurController.modifier);

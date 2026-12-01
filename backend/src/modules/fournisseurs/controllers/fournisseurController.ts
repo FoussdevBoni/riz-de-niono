@@ -2,34 +2,22 @@ import type { Request, Response } from 'express';
 
 import { lireSession } from '../../../http/middlewares/verificationSessionMiddleware.js';
 import { lireParametresPagination } from '../../../http/pagination/paginationUtils.js';
-import {
-  lireBooleen,
-  lireChaine,
-  lireCorps,
-  lireEffacable,
-  lireFiltreBooleen,
-  lireIdentifiant,
-  obligatoire,
-  type Donnees,
-} from '../../../http/validation/validationRequete.js';
-import { fournisseurService, type DonneesFournisseur } from '../services/fournisseurService.js';
+import { lireFiltreBooleen, lireIdentifiant, obligatoire, type Donnees } from '../../../http/validation/validationRequete.js';
+import { lireDonneesTiers } from '../../commercialisation/clients/controllers/clientController.js';
+import { fournisseurService } from '../services/fournisseurService.js';
 
-function lireDonnees(corps: unknown): DonneesFournisseur {
-  const donnees = lireCorps(corps);
-  return {
-    nom: lireChaine(donnees, 'nom', { max: 150 }),
-    telephone: lireEffacable(donnees, 'telephone', (d, champ) => lireChaine(d, champ, { max: 30 })),
-    adresse: lireEffacable(donnees, 'adresse', (d, champ) => lireChaine(d, champ, { max: 300 })),
-    actif: lireBooleen(donnees, 'actif'),
-  };
-}
-
-/** Contrôleur /fournisseurs : lit la requête, appelle fournisseurService et répond. */
+/** Contrôleur /fournisseurs. */
 export const fournisseurController = {
   async lister(requete: Request, reponse: Response) {
     const query = requete.query as Donnees;
-    const pagination = lireParametresPagination(query);
-    reponse.json(await fournisseurService.lister({ actif: lireFiltreBooleen(query, 'actif') }, pagination));
+    const q = typeof query.q === 'string' ? query.q.slice(0, 100) : undefined;
+    reponse.json(await fournisseurService.lister({ actif: lireFiltreBooleen(query, 'actif'), q }, lireParametresPagination(query)));
+  },
+
+  async rapprocher(requete: Request, reponse: Response) {
+    const query = requete.query as Donnees;
+    const valeur = (nom: string) => (typeof query[nom] === 'string' ? String(query[nom]).slice(0, 150) : null);
+    reponse.json({ items: await fournisseurService.rapprocher({ nom: valeur('nom'), telephone: valeur('telephone'), email: valeur('email') }) });
   },
 
   async consulter(requete: Request, reponse: Response) {
@@ -37,13 +25,11 @@ export const fournisseurController = {
   },
 
   async creer(requete: Request, reponse: Response) {
-    const donnees = lireDonnees(requete.body);
-    const fournisseur = await fournisseurService.creer(lireSession(reponse), { ...donnees, nom: obligatoire(donnees.nom, 'nom') });
-    reponse.status(201).json(fournisseur);
+    const donnees = lireDonneesTiers(requete.body);
+    reponse.status(201).json(await fournisseurService.creer(lireSession(reponse), { ...donnees, nom: obligatoire(donnees.nom, 'nom') }));
   },
 
   async modifier(requete: Request, reponse: Response) {
-    const id = lireIdentifiant(requete.params.id);
-    reponse.json(await fournisseurService.modifier(lireSession(reponse), id, lireDonnees(requete.body)));
+    reponse.json(await fournisseurService.modifier(lireSession(reponse), lireIdentifiant(requete.params.id), lireDonneesTiers(requete.body)));
   },
 };

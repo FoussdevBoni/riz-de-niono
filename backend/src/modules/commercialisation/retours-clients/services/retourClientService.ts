@@ -11,6 +11,7 @@ import { journalOperationService } from '../../../journal-operations/services/jo
 import { produitService } from '../../../produits/services/produitService.js';
 import { stockService } from '../../../stock/services/stockService.js';
 import { venteService, type SituationVente } from '../../../ventes/services/venteService.js';
+import { avoirService } from '../../avoirs/services/avoirService.js';
 import { RetourClientModel, type DocumentRetourClient } from '../models/retourClientModel.js';
 
 export { STATUTS_OPERATION, type StatutOperation };
@@ -57,6 +58,8 @@ export interface DonneesRetourClient {
   vente_id?: string;
   date_retour?: Date;
   lignes?: LigneRetourSaisie[];
+  traitement?: 'aucun' | 'avoir' | 'remboursement';
+  mode_remboursement?: string | null;
 }
 
 const versChaine = (id: unknown) => (id ? String(id) : null);
@@ -175,11 +178,11 @@ export const retourClientService = {
     return { ...formater(retour), vente: await venteService.lireSituation(String(retour.vente_id)) };
   },
 
-  async creer(contexte: ContexteSession, donnees: Required<DonneesRetourClient>): Promise<FicheRetourClient> {
+  async creer(contexte: ContexteSession, donnees: Required<Pick<DonneesRetourClient, 'vente_id' | 'date_retour' | 'lignes'>> & DonneesRetourClient): Promise<FicheRetourClient> {
     const prepare = await preparerLignes(contexte, donnees.vente_id, donnees.lignes);
     const id = await executerTransaction(async (session) => {
       const [retour] = await RetourClientModel.create(
-        [{ vente_id: donnees.vente_id, date_retour: donnees.date_retour, ...prepare, statut: 'brouillon' }],
+        [{ vente_id: donnees.vente_id, date_retour: donnees.date_retour, ...prepare, traitement: donnees.traitement ?? 'aucun', mode_remboursement: donnees.mode_remboursement ?? null, statut: 'brouillon' }],
         { session },
       );
       await journalOperationService.enregistrer(
@@ -247,6 +250,26 @@ export const retourClientService = {
       if (reservation.matchedCount === 0) return;
       // Le cumul des retours validés est contrôlé sur la vente (409 quantite_retour_depassee).
       await venteService.imputerRetour(String(retour.vente_id), lignes, depuisDecimal(retour.montant)!, session);
+      // Argent déjà payé pour les marchandises reprises : avoir ou remboursement (docs/v2/05).
+      const traitement = retour.traitement ?? 'aucun';
+      if (traitement !== 'aucun') {
+        const situation = await venteService.lireSituation(String(retour.vente_id), session);
+        const montantRetour = depuisDecimal(retour.montant)!;
+        const montant = decimal.comparer(situation.trop_percu, montantRetour) < 0 ? situation.trop_percu : montantRetour;
+        if (decimal.comparer(montant, '0') > 0) {
+          const vente = await venteService.lireVentePourOperation(contexte, String(retour.vente_id), session);
+          const avoir = await avoirService.creer(
+            contexte,
+            { client_id: vente.client_id, origine: { type: 'retour_client', id }, montant, motif: 'Retour de marchandises' },
+            session,
+          );
+          await venteService.imputerAvoirEmis(String(retour.vente_id), montant, session);
+          if (traitement === 'remboursement') {
+            await avoirService.rembourser(contexte, avoir._id, { montant, mode: retour.mode_remboursement ?? 'especes' }, session);
+          }
+          await RetourClientModel.updateOne({ _id: id }, { $set: { avoir_id: avoir._id } }, { session });
+        }
+      }
       await stockService.enregistrerMouvements(
         { type: 'retour_client', id },
         lignes
@@ -278,6 +301,14 @@ export const retourClientService = {
       );
       if (reservation.matchedCount === 0) return;
       if (retour.statut === 'validee') {
+        if (retour.avoir_id) {
+          const avoir = await avoirService.consulter(String(retour.avoir_id));
+          if (avoir.remboursements.some((r) => !r.annulee)) {
+            throw erreurs.conflit('retour_rembourse', 'Le client a été remboursé : annuler d’abord le remboursement sur l’avoir.');
+          }
+          await avoirService.annuler(contexte, avoir._id, motif, session);
+          await venteService.imputerAvoirEmis(String(retour.vente_id), decimal.soustraire('0', avoir.montant_initial), session);
+        }
         await stockService.contrepasserOrigine({ type: 'retour_client', id }, motif, contexte, session);
         await venteService.imputerRetour(
           String(retour.vente_id),

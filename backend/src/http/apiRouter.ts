@@ -31,6 +31,8 @@ import { operationTransformationRoutes } from '../modules/transformation/operati
 import { tableauDeBordTransformationRoutes } from '../modules/transformation/tableau-de-bord/routes/tableauDeBordTransformationRoutes.js';
 import { clientRoutes } from '../modules/commercialisation/clients/routes/clientRoutes.js';
 import { livraisonRoutes } from '../modules/commercialisation/livraisons/routes/livraisonRoutes.js';
+import { devisRoutes } from '../modules/commercialisation/devis/routes/devisRoutes.js';
+import { avoirRoutes } from '../modules/commercialisation/avoirs/controllers/avoirController.js';
 import { commandeClientRoutes } from '../modules/commercialisation/commandes-clients/routes/commandeClientRoutes.js';
 import { encaissementRoutes } from '../modules/commercialisation/encaissements/routes/encaissementRoutes.js';
 import { retourClientRoutes } from '../modules/commercialisation/retours-clients/routes/retourClientRoutes.js';
@@ -47,6 +49,8 @@ apiRouter.use('/journal-operations', journalOperationRoutes);
 apiRouter.use('/parametres-entreprise', parametreEntrepriseRoutes);
 apiRouter.use('/produits', produitRoutes);
 apiRouter.use('/livraisons', livraisonRoutes);
+apiRouter.use('/devis', devisRoutes);
+apiRouter.use('/avoirs', avoirRoutes);
 apiRouter.use('/categories-produits', categorieProduitRoutes);
 apiRouter.use('/fournisseurs', fournisseurRoutes);
 apiRouter.use('/achats', achatRoutes);

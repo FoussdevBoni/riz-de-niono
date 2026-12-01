@@ -43,7 +43,13 @@ function lireLignes(donnees: Donnees): LigneRetourSaisie[] | undefined {
 
 function lireDonnees(corps: unknown): DonneesRetourClient {
   const donnees = lireCorps(corps);
-  return { vente_id: lireObjectId(donnees, 'vente_id'), date_retour: lireDate(donnees, 'date_retour'), lignes: lireLignes(donnees) };
+  return {
+    vente_id: lireObjectId(donnees, 'vente_id'),
+    date_retour: lireDate(donnees, 'date_retour'),
+    lignes: lireLignes(donnees),
+    traitement: lireFiltreValeur(donnees, 'traitement', ['aucun', 'avoir', 'remboursement'] as const),
+    mode_remboursement: lireChaine(donnees, 'mode_remboursement', { max: 30 }) ?? null,
+  };
 }
 
 /** Contrôleur /retours-clients : lit la requête, appelle retourClientService et répond. */
@@ -66,6 +72,8 @@ export const retourClientController = {
       vente_id: obligatoire(donnees.vente_id, 'vente_id'),
       date_retour: obligatoire(donnees.date_retour, 'date_retour'),
       lignes: obligatoire(donnees.lignes, 'lignes'),
+      traitement: donnees.traitement ?? 'aucun',
+      mode_remboursement: donnees.mode_remboursement ?? null,
     });
     reponse.status(201).json(retour);
   },

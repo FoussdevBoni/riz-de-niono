@@ -26,6 +26,10 @@ export const retourClientSchema = new Schema(
     lignes: { type: [ligneRetourSchema], default: [] },
     /** Montant déduit du dû : quantités retournées au prix de la vente. */
     montant: { type: Schema.Types.Decimal128, required: true },
+    /** Suite donnée à l'argent déjà payé : aucun, avoir ou remboursement (docs/v2/06 §7). */
+    traitement: { type: String, enum: ['aucun', 'avoir', 'remboursement'], default: 'aucun' },
+    mode_remboursement: { type: String, default: null },
+    avoir_id: { type: Schema.Types.ObjectId, default: null },
     ...champsOperationValidable,
   },
   { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }, versionKey: false },

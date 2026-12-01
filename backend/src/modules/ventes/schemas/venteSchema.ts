@@ -38,6 +38,8 @@ export const venteSchema = new Schema(
     montant_encaisse: { type: Schema.Types.Decimal128, required: true, default: () => '0' },
     /** Montant des retours validés, au prix de la vente. */
     montant_retours: { type: Schema.Types.Decimal128, required: true, default: () => '0' },
+    /** Trop-perçu transformé en avoir (ou remboursé) après un retour : il n'est plus dû au client par la vente. */
+    montant_avoirs_emis: { type: Schema.Types.Decimal128, default: () => '0' },
     ...champsOperationValidable,
   },
   { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }, versionKey: false },

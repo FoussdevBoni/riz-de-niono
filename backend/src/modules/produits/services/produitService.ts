@@ -13,7 +13,8 @@ import { stockService } from '../../stock/services/stockService.js';
 import type { Activite } from '../../utilisateurs/services/utilisateurService.js';
 import { ProduitModel, type DocumentProduit } from '../models/produitModel.js';
 import { FormatProduitModel } from '../models/formatProduitModel.js';
-import type { ModeValorisation } from '../schemas/produitSchema.js';
+import { MODES_VALORISATION, type ModeValorisation } from '../schemas/produitSchema.js';
+export { MODES_VALORISATION };
 import { formatProduitService, normaliserLibelle, typeFormatOrigine, type FormatProduitPublic } from './formatProduitService.js';
 
 export interface ProduitPublic {

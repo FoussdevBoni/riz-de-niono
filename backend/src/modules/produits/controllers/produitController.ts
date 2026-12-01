@@ -18,7 +18,22 @@ import {
   type Donnees,
 } from '../../../http/validation/validationRequete.js';
 import { ACTIVITES } from '../../utilisateurs/services/utilisateurService.js';
-import { produitService, type DonneesProduit } from '../services/produitService.js';
+import { MODES_VALORISATION, produitService, type DonneesProduit } from '../services/produitService.js';
+import { formatProduitService, TYPES_FORMAT, type DonneesFormat } from '../services/formatProduitService.js';
+
+function lireDonneesFormat(corps: unknown): DonneesFormat {
+  const donnees = lireCorps(corps);
+  return {
+    type: lireFiltreValeur(donnees, 'type', TYPES_FORMAT),
+    libelle: lireChaine(donnees, 'libelle', { max: 80 }),
+    reference: lireEffacable(donnees, 'reference', (d, champ) => lireChaine(d, champ, { max: 40 })),
+    contenance: lireDecimal(donnees, 'contenance'),
+    prix_vente: lireEffacable(donnees, 'prix_vente', lireDecimal),
+    emballage_produit_id: lireEffacable(donnees, 'emballage_produit_id', lireObjectId),
+    publie: lireBooleen(donnees, 'publie'),
+    actif: lireBooleen(donnees, 'actif'),
+  };
+}
 
 function lireDonnees(corps: unknown): DonneesProduit {
   const donnees = lireCorps(corps);
@@ -31,6 +46,9 @@ function lireDonnees(corps: unknown): DonneesProduit {
     stockable: lireBooleen(donnees, 'stockable'),
     prix_vente: lireEffacable(donnees, 'prix_vente', lireDecimal),
     actif: lireBooleen(donnees, 'actif'),
+    seuil_alerte: lireEffacable(donnees, 'seuil_alerte', lireDecimal),
+    mode_valorisation_coproduit: lireFiltreValeur(donnees, 'mode_valorisation_coproduit', MODES_VALORISATION),
+    valeur_reference: lireEffacable(donnees, 'valeur_reference', lireDecimal),
   };
 }
 
@@ -70,5 +88,17 @@ export const produitController = {
   async modifier(requete: Request, reponse: Response) {
     const id = lireIdentifiant(requete.params.id);
     reponse.json(await produitService.modifier(lireSession(reponse), id, lireDonnees(requete.body)));
+  },
+
+  async listerFormats(requete: Request, reponse: Response) {
+    reponse.json({ items: await formatProduitService.lister(lireIdentifiant(requete.params.id)) });
+  },
+
+  async creerFormat(requete: Request, reponse: Response) {
+    reponse.status(201).json(await formatProduitService.creer(lireSession(reponse), lireIdentifiant(requete.params.id), lireDonneesFormat(requete.body)));
+  },
+
+  async modifierFormat(requete: Request, reponse: Response) {
+    reponse.json(await formatProduitService.modifier(lireSession(reponse), lireIdentifiant(requete.params.formatId), lireDonneesFormat(requete.body)));
   },
 };
