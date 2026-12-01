@@ -169,6 +169,38 @@ export const reglementFournisseurService = {
     return reglementFournisseurService.consulter(contexte, id);
   },
 
+  /** Règlement validé dans la transaction d'un achat complet (argent versé en même temps que l'achat). */
+  async enregistrerValideDansTransaction(
+    contexte: ContexteSession,
+    donnees: { achat_id: string; activite: string; site_id: string | null; date_paiement: Date; montant: string; mode: string; reference?: string | null },
+    session: import('mongoose').ClientSession,
+  ): Promise<string> {
+    const maintenant = new Date();
+    const [reglement] = await ReglementFournisseurModel.create(
+      [
+        {
+          achat_id: donnees.achat_id,
+          activite: donnees.activite,
+          site_id: donnees.site_id,
+          date_paiement: donnees.date_paiement,
+          montant: versDecimal(donnees.montant),
+          mode: donnees.mode,
+          reference: donnees.reference ?? null,
+          statut: 'validee',
+          validated_at: maintenant,
+          validated_by_id: contexte.utilisateur_id,
+        },
+      ],
+      { session },
+    );
+    await achatService.imputerReglement(donnees.achat_id, donnees.montant, session);
+    await journalOperationService.enregistrer(
+      { utilisateur_id: contexte.utilisateur_id, action: 'creation', collection: 'reglements_fournisseurs', document_id: String(reglement._id) },
+      session,
+    );
+    return String(reglement._id);
+  },
+
   /** Seul un brouillon se modifie ; l'achat rattaché ne change pas. */
   async modifier(contexte: ContexteSession, id: string, donnees: DonneesReglementFournisseur): Promise<FicheReglementFournisseur> {
     const reglement = await trouverVisible(contexte, id);

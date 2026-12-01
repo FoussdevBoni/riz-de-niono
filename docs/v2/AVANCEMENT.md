@@ -5,25 +5,43 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 ## Règles de reprise
 
 - Bases : `riz_de_niono_v2_dev` (dev), `riz_de_niono_v2_tests` (tests). Jamais `riz_de_niono` (production V1).
-- Migrations : `npm run migrations:appliquer -- --base <base> --confirmer` (sauvegarde d'abord : `npm run base:sauvegarder -- --base <base>`). Pour la base de tests : `MONGODB_BASE=riz_de_niono_v2_tests npm run migrations:appliquer -- --base riz_de_niono_v2_tests --confirmer`.
-- Tests : suites l'une après l'autre (`--test-concurrency=1`), jamais deux exécutions en parallèle (comptes de tests partagés).
-- Écart volontaire avec la doc : champ `stocks.quantite_presente` (l'API expose aussi `quantite_disponible` = quantité libre, pour compatibilité).
+- Migrations : sauvegarde (`npm run base:sauvegarder -- --base <base>`), puis `npm run migrations:appliquer -- --base <base> --confirmer`. Base de tests : `MONGODB_BASE=riz_de_niono_v2_tests npm run migrations:appliquer -- --base riz_de_niono_v2_tests --confirmer`.
+- Tests : une suite après l'autre (`--test-concurrency=1`), jamais deux exécutions en parallèle (comptes partagés). Atlas est lent (~15 s par test) et le réseau parfois coupé : relancer en cas d'erreur réseau.
+- Écrire les gros fichiers avec l'outil d'écriture ou des scripts Python dans le dossier temporaire : les heredocs Bash échouent sur certains contenus.
 
-## Fait
+## Écarts volontaires avec la documentation
+
+- `stocks.quantite_presente` ; l'API expose aussi `quantite_disponible` = quantité libre (compatibilité).
+- Registre de l'argent : pas de collection `paiements` unique. Les mouvements d'argent sont les encaissements (entrées clients, avec `affectations` aux ventes), les règlements fournisseurs (sorties) et les remboursements d'avoirs. Chaque somme n'existe qu'une fois ; affecter une avance ou utiliser un avoir n'est jamais un nouveau paiement.
+- Livraisons, réservations, avoirs, devis, mise en sacs : collections dédiées. Réceptions et retours fournisseurs : sous-documents de l'achat.
+- Statuts de commande V1 conservés (`en_cours`, `en_expedition`) et complétés (`partiellement_livree`, `soldee`).
+- Activité des achats : toujours renseignée (déduite côté interface) ; le « périmètre général » (A3) n'est pas encore implémenté.
+
+## Fait (backend, commits sur `v2`)
 
 - Lot 0 : fondations et sécurité (voir 13).
-- Formats de vente (`formats_produits`, format d'origine créé avec le produit), stock par (produit, format) avec réservé et parts de coût (connu / provisoire / inconnu), mouvements enrichis (format, contenance figée, quantité de base, valeur). Migration `001-formats-et-stocks` appliquée sur dev et tests.
-
-## En cours
-
-- Branchement des modules existants sur le nouveau stock (tests ciblés).
+- Formats de vente (`formats_produits`, format d'origine créé avec le produit, routes `/produits/:id/formats`).
+- Stock par (produit, format) : présent, réservé, libre, parts de coût connu / provisoire / inconnu, CMP au prorata ; mouvements enrichis ; migration `001` appliquée sur dev et tests.
+- Réservations (sacs puis vrac pour sacs à préparer, réajustement après baisse), commandes V2 (réservation à la création, « réserver ce qui manque », livraisons partielles `POST /commandes-clients/:id/livraisons`, reliquat), livraisons (`/livraisons`, annulation tracée), une vente par livraison ; migration `002` appliquée sur **dev uniquement**.
+- Paiements reçus : avances sur commande ou client, affectation automatique chronologique à la livraison, affectation manuelle (`/encaissements/:id/affectations`).
+- Mise en sacs / vidage / changement de format avec transfert de valeur et de réservation (`/stock/conditionnements`), stock initial (`/stock/initial`), stock par produits (`/stock/par-produits`).
+- Clients et fournisseurs enrichis : téléphone E.164, e-mail, recherche `?q=`, rapprochement (`/rapprochement`).
+- Devis (`/devis`) : manuels, statuts, notes, conversion unique en commande avec création ou rapprochement du client.
+- Avoirs (`/avoirs`) : création (retour, geste commercial), utilisation sur vente, remboursement, annulation contrôlée ; retours clients avec traitement `avoir` / `remboursement`.
+- Vente rapide (`POST /ventes/rapide`) : client existant ou nouveau, mise en sacs, paiement, avoir, en une transaction.
+- Nouveaux modules de permission : devis, conditionnements, avoirs, retours_fournisseurs, site_web, messages_site, rapports.
+- Achats : schéma préparé (format par ligne, quantités reçues/retournées, réceptions et retours en sous-documents) ; règlement validé dans une transaction (`enregistrerValideDansTransaction`).
 
 ## Reste à faire
 
-- Backend : API formats, mise en sacs, stock initial, réservations, devis, commandes V2, livraisons, paiements/affectations/avoirs, réceptions, retours fournisseurs, dépenses payées, opérations agricoles sans campagne, transformation enrichie, valorisation, notifications, recherche, documents PDF, rapports, modèles de droits, périmètre général, site web (CMS, médias, messages, API publique).
-- Frontend : navigation unifiée, accueil global, formulaires combinés, créations rapides, pages des nouveaux modules, administration du site.
-- Site public `site-web/`.
-- Vérification globale, non-régression, navigateur, commit et push.
+- Achats : logique des réceptions partielles, achat complet (réception + paiement), retours fournisseurs, routes.
+- Migration 002 sur la base de tests ; migration des droits (nouveaux modules dans les rôles existants).
+- Tests d'intégration des nouveaux parcours ; non-régression complète (les tests V1 de commandes/encaissements doivent être revus après les changements).
+- Dépenses payées en plusieurs fois, opérations agricoles sans campagne + rattachement, transformation enrichie (plusieurs sorties, mise en sacs, frais), valorisation des récoltes et régularisations, rapports.
+- Transverses : notifications, recherche globale, documents PDF, journal lisible, modèles de droits, périmètre général.
+- Site web : CMS, médias, messages, API publique `/api/v1/site`, frontend `site-web/`.
+- Frontend de gestion : navigation unifiée, accueil global, formulaires combinés, pages des nouveaux modules, administration du site.
+- Vérification globale, navigateur, build, push.
 
 ## Blocages
 
