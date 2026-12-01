@@ -18,4 +18,7 @@ commandeClientRoutes.get('/:id', exigerPermission(MODULE, 'consultation'), comma
 commandeClientRoutes.patch('/:id', exigerPermission(MODULE, 'saisie'), commandeClientController.modifier);
 commandeClientRoutes.post('/:id/expedition', exigerPermission(MODULE, 'validation'), commandeClientController.expedier);
 commandeClientRoutes.post('/:id/livraison', exigerPermission(MODULE, 'validation'), commandeClientController.livrer);
+commandeClientRoutes.post('/:id/livraisons', exigerPermission(MODULE, 'validation'), commandeClientController.livrer);
+commandeClientRoutes.post('/:id/reservation', exigerPermission(MODULE, 'saisie'), commandeClientController.reserver);
+commandeClientRoutes.post('/:id/reliquat/annulation', exigerPermission(MODULE, 'validation'), commandeClientController.annulerReliquat);
 commandeClientRoutes.post('/:id/annulation', exigerPermission(MODULE, 'validation'), commandeClientController.annuler);

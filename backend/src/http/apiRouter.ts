@@ -30,6 +30,7 @@ import { uniteTransformationRoutes } from '../modules/transformation/unites-tran
 import { operationTransformationRoutes } from '../modules/transformation/operations-transformation/routes/operationTransformationRoutes.js';
 import { tableauDeBordTransformationRoutes } from '../modules/transformation/tableau-de-bord/routes/tableauDeBordTransformationRoutes.js';
 import { clientRoutes } from '../modules/commercialisation/clients/routes/clientRoutes.js';
+import { livraisonRoutes } from '../modules/commercialisation/livraisons/routes/livraisonRoutes.js';
 import { commandeClientRoutes } from '../modules/commercialisation/commandes-clients/routes/commandeClientRoutes.js';
 import { encaissementRoutes } from '../modules/commercialisation/encaissements/routes/encaissementRoutes.js';
 import { retourClientRoutes } from '../modules/commercialisation/retours-clients/routes/retourClientRoutes.js';
@@ -45,6 +46,7 @@ apiRouter.use('/roles', roleRoutes);
 apiRouter.use('/journal-operations', journalOperationRoutes);
 apiRouter.use('/parametres-entreprise', parametreEntrepriseRoutes);
 apiRouter.use('/produits', produitRoutes);
+apiRouter.use('/livraisons', livraisonRoutes);
 apiRouter.use('/categories-produits', categorieProduitRoutes);
 apiRouter.use('/fournisseurs', fournisseurRoutes);
 apiRouter.use('/achats', achatRoutes);

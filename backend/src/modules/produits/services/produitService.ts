@@ -1,3 +1,5 @@
+import type { ClientSession } from 'mongoose';
+
 import { baseCodeDepuisNom, creerAvecCodeUnique, premierCodeLibre } from '../../../database/codesInternes.js';
 import { depuisDecimal, versDecimal } from '../../../database/decimalMongo.js';
 import { estErreurDoublon } from '../../../database/erreursMongo.js';
@@ -10,6 +12,9 @@ import { journalOperationService, type ActionJournal } from '../../journal-opera
 import { stockService } from '../../stock/services/stockService.js';
 import type { Activite } from '../../utilisateurs/services/utilisateurService.js';
 import { ProduitModel, type DocumentProduit } from '../models/produitModel.js';
+import { FormatProduitModel } from '../models/formatProduitModel.js';
+import type { ModeValorisation } from '../schemas/produitSchema.js';
+import { formatProduitService, normaliserLibelle, typeFormatOrigine, type FormatProduitPublic } from './formatProduitService.js';
 
 export interface ProduitPublic {
   _id: string;
@@ -21,6 +26,11 @@ export interface ProduitPublic {
   stockable: boolean;
   prix_vente: string | null;
   actif: boolean;
+  seuil_alerte: string | null;
+  mode_valorisation_coproduit: ModeValorisation;
+  valeur_reference: string | null;
+  publie: boolean;
+  formats?: FormatProduitPublic[];
   created_at: Date;
   updated_at: Date;
 }
@@ -34,6 +44,9 @@ export interface DonneesProduit {
   stockable?: boolean;
   prix_vente?: string | null;
   actif?: boolean;
+  seuil_alerte?: string | null;
+  mode_valorisation_coproduit?: ModeValorisation;
+  valeur_reference?: string | null;
 }
 
 function formater(produit: DocumentProduit): ProduitPublic {
@@ -47,6 +60,10 @@ function formater(produit: DocumentProduit): ProduitPublic {
     stockable: produit.stockable,
     prix_vente: depuisDecimal(produit.prix_vente),
     actif: produit.actif,
+    seuil_alerte: depuisDecimal(produit.seuil_alerte ?? null),
+    mode_valorisation_coproduit: produit.mode_valorisation_coproduit ?? 'non_defini',
+    valeur_reference: depuisDecimal(produit.valeur_reference ?? null),
+    publie: produit.publication?.publie ?? false,
     created_at: produit.created_at,
     updated_at: produit.updated_at,
   };
@@ -74,6 +91,29 @@ function verifierActivitesModifiables(contexte: ContexteSession, avant: readonly
   if (horsPerimetre.length > 0) {
     throw erreurs.accesRefuse(`Vous ne pouvez pas modifier l'usage du produit pour : ${horsPerimetre.join(', ')}.`);
   }
+}
+
+/**
+ * Format d'origine aligné sur le produit : créé s'il manque (produit devenu stockable),
+ * type et libellé suivant l'unité tant qu'aucun mouvement n'existe, prix repris du produit.
+ */
+async function synchroniserFormatOrigine(produit: DocumentProduit, session: ClientSession): Promise<void> {
+  if (!produit.stockable) return;
+  const origine = await FormatProduitModel.findOne({ produit_id: produit._id, est_format_origine: true }, null, { session }).lean<{
+    _id: unknown;
+    premier_mouvement_at: Date | null;
+  }>();
+  if (!origine) {
+    await formatProduitService.creerFormatOrigine(produit, session);
+    return;
+  }
+  const maj: Record<string, unknown> = { prix_vente: produit.prix_vente ?? null };
+  if (!origine.premier_mouvement_at) {
+    const type = typeFormatOrigine(produit.unite_stock);
+    const libelle = type === 'vrac' ? `Vrac (${produit.unite_stock})` : `À l'unité (${produit.unite_stock})`;
+    Object.assign(maj, { type, libelle, libelle_normalise: normaliserLibelle(libelle) });
+  }
+  await FormatProduitModel.updateOne({ _id: origine._id }, { $set: maj }, { session });
 }
 
 function erreurCodeDejaUtilise() {
@@ -107,7 +147,7 @@ export const produitService = {
   },
 
   async consulter(contexte: ContexteSession, id: string): Promise<ProduitPublic> {
-    return formater(await trouverVisible(contexte, id));
+    return { ...formater(await trouverVisible(contexte, id)), formats: await formatProduitService.lister(id) };
   },
 
   /** Code libre proposé à partir du nom saisi ; il n'est réservé qu'à la création. */
@@ -141,10 +181,14 @@ export const produitService = {
               activites: donnees.activites,
               stockable: donnees.stockable ?? true,
               prix_vente: versDecimal(donnees.prix_vente ?? null),
+              seuil_alerte: versDecimal(donnees.seuil_alerte ?? null),
+              mode_valorisation_coproduit: donnees.mode_valorisation_coproduit ?? 'non_defini',
+              valeur_reference: versDecimal(donnees.valeur_reference ?? null),
             },
           ],
           { session },
         );
+        if (produit.stockable) await formatProduitService.creerFormatOrigine(produit as unknown as DocumentProduit, session);
         await journalOperationService.enregistrer(
           { utilisateur_id: contexte.utilisateur_id, action: 'creation', collection: 'produits', document_id: String(produit._id) },
           session,
@@ -187,6 +231,9 @@ export const produitService = {
     }
     if (donnees.stockable !== undefined) modifications.stockable = donnees.stockable;
     if (donnees.prix_vente !== undefined) modifications.prix_vente = versDecimal(donnees.prix_vente);
+    if (donnees.seuil_alerte !== undefined) modifications.seuil_alerte = versDecimal(donnees.seuil_alerte);
+    if (donnees.mode_valorisation_coproduit !== undefined) modifications.mode_valorisation_coproduit = donnees.mode_valorisation_coproduit;
+    if (donnees.valeur_reference !== undefined) modifications.valeur_reference = versDecimal(donnees.valeur_reference);
     if (donnees.actif !== undefined && donnees.actif !== produit.actif) modifications.actif = donnees.actif;
     if (Object.keys(modifications).length === 0) return formater(produit);
 
@@ -195,6 +242,12 @@ export const produitService = {
     try {
       await executerTransaction(async (session) => {
         await ProduitModel.updateOne({ _id: id }, { $set: modifications }, { session });
+        const apres = (await ProduitModel.findById(id, null, { session }).lean<DocumentProduit>())!;
+        await synchroniserFormatOrigine(apres, session);
+        if (modifications.actif === false) {
+          await ProduitModel.updateOne({ _id: id }, { $set: { 'publication.publie': false } }, { session });
+          await formatProduitService.depublierProduit(id, session);
+        }
         await journalOperationService.enregistrer(
           { utilisateur_id: contexte.utilisateur_id, action, collection: 'produits', document_id: id },
           session,

@@ -8,6 +8,7 @@ import { construirePage, type PageResultats, type ParametresPagination } from '.
 import type { ContexteSession } from '../../authentification/services/authentificationService.js';
 import { clientService } from '../../commercialisation/clients/services/clientService.js';
 import { journalOperationService } from '../../journal-operations/services/journalOperationService.js';
+import { formatProduitService } from '../../produits/services/formatProduitService.js';
 import { produitService } from '../../produits/services/produitService.js';
 import { stockService } from '../../stock/services/stockService.js';
 import { VenteModel, type DocumentVente } from '../models/venteModel.js';
@@ -18,6 +19,7 @@ export { ACTIVITES_VENTE, STATUTS_OPERATION, type ActiviteVente, type StatutOper
 /** Ligne saisie : le prix est facultatif, le serveur reprend alors le prix de vente du produit. */
 export interface LigneVenteSaisie {
   produit_id: string;
+  format_id?: string | null;
   quantite: string;
   prix_unitaire?: string;
 }
@@ -25,6 +27,7 @@ export interface LigneVenteSaisie {
 /** Ligne au prix appliqué, prête à être enregistrée dans une commande ou une vente. */
 export interface LigneTarifee {
   produit_id: string;
+  format_id?: string | null;
   quantite: string;
   prix_unitaire: string;
 }
@@ -43,11 +46,14 @@ export interface VentePublique extends SituationVente {
   _id: string;
   client_id: string;
   commande_id: string | null;
+  livraison_id: string | null;
+  reference: string | null;
   activite: ActiviteVente;
   date_vente: Date;
   lignes: {
     ligne_id: string;
     produit_id: string;
+    format_id: string | null;
     quantite: string;
     prix_unitaire: string;
     montant: string;
@@ -96,6 +102,8 @@ function formater(vente: DocumentVente): VentePublique {
     _id: String(vente._id),
     client_id: String(vente.client_id),
     commande_id: versChaine(vente.commande_id),
+    livraison_id: versChaine(vente.livraison_id),
+    reference: vente.reference ?? null,
     activite: vente.activite,
     date_vente: vente.date_vente,
     lignes: vente.lignes.map((ligne) => {
@@ -104,6 +112,7 @@ function formater(vente: DocumentVente): VentePublique {
       return {
         ligne_id: String(ligne.ligne_id),
         produit_id: String(ligne.produit_id),
+        format_id: versChaine(ligne.format_id),
         quantite,
         prix_unitaire: prixUnitaire,
         montant: decimal.multiplier(quantite, prixUnitaire),
@@ -130,6 +139,7 @@ function versLignes(lignes: readonly (LigneTarifee & { ligne_id?: string })[]) {
   return lignes.map((ligne) => ({
     ligne_id: ligne.ligne_id ? new Types.ObjectId(ligne.ligne_id) : new Types.ObjectId(),
     produit_id: ligne.produit_id,
+    format_id: ligne.format_id ?? null,
     quantite: versDecimal(ligne.quantite),
     prix_unitaire: versDecimal(ligne.prix_unitaire),
     quantite_retournee: versDecimal('0'),
@@ -140,6 +150,7 @@ function lignesTarifees(vente: DocumentVente): (LigneTarifee & { ligne_id: strin
   return vente.lignes.map((ligne) => ({
     ligne_id: String(ligne.ligne_id),
     produit_id: String(ligne.produit_id),
+    format_id: versChaine(ligne.format_id),
     quantite: depuisDecimal(ligne.quantite)!,
     prix_unitaire: depuisDecimal(ligne.prix_unitaire)!,
   }));
@@ -170,7 +181,13 @@ async function sortirDuStock(
     { type: 'vente', id: venteId },
     lignes
       .filter((ligne) => stockables.has(ligne.produit_id))
-      .map((ligne) => ({ produit_id: ligne.produit_id, sens: 'sortie' as const, quantite: ligne.quantite, ligne_id: ligne.ligne_id })),
+      .map((ligne) => ({
+        produit_id: ligne.produit_id,
+        format_id: ligne.format_id ?? null,
+        sens: 'sortie' as const,
+        quantite: ligne.quantite,
+        ligne_id: ligne.ligne_id,
+      })),
     contexte,
     session,
   );
@@ -306,8 +323,13 @@ export const venteService = {
     const vente = await trouverVisible(contexte, id);
     if (vente.statut === 'annulee') return formater(vente);
     if (vente.statut === 'validee') {
-      if (vente.commande_id) {
-        throw erreurs.conflit('vente_de_commande', 'Une vente issue d’une commande livrée se corrige par un retour client.');
+      if (vente.commande_id || vente.livraison_id) {
+        throw erreurs.conflit(
+          'vente_de_commande',
+          vente.livraison_id
+            ? 'Cette vente vient d’une livraison : annuler la livraison ou enregistrer un retour.'
+            : 'Une vente issue d’une commande livrée se corrige par un retour client.',
+        );
       }
       verifierSansEncaissementNiRetour(situationDe(vente));
     }
@@ -348,7 +370,10 @@ export const venteService = {
     const resultat: LigneTarifee[] = [];
     for (const [index, ligne] of lignes.entries()) {
       const produit = await produitService.lireProduitVendable(ligne.produit_id, activite, `lignes[${index}].produit_id`);
-      const prix = ligne.prix_unitaire ?? produit.prix_vente;
+      const format = produit.stockable
+        ? await formatProduitService.lirePourProduit(ligne.produit_id, ligne.format_id, undefined, `lignes[${index}].format_id`)
+        : null;
+      const prix = ligne.prix_unitaire ?? format?.prix_vente ?? produit.prix_vente;
       if (prix === null) {
         throw erreurs.donneesInvalides(
           'Le produit n’a pas de prix de vente : indiquer prix_unitaire.',
@@ -356,7 +381,7 @@ export const venteService = {
           'prix_manquant',
         );
       }
-      resultat.push({ produit_id: ligne.produit_id, quantite: ligne.quantite, prix_unitaire: prix });
+      resultat.push({ produit_id: ligne.produit_id, format_id: format?._id ?? null, quantite: ligne.quantite, prix_unitaire: prix });
     }
     return resultat;
   },
@@ -396,23 +421,83 @@ export const venteService = {
     return venteId;
   },
 
+  /**
+   * Vente validée d'une livraison, dans sa transaction. Les sorties de stock sont celles de la livraison :
+   * la vente n'en crée pas (aucun double mouvement).
+   */
+  async creerDepuisLivraison(
+    contexte: ContexteSession,
+    livraison: { _id: string; commande_id: string; client_id: string; date: Date; lignes: (LigneTarifee & { ligne_id: string })[] },
+    session: ClientSession,
+  ): Promise<string> {
+    const maintenant = new Date();
+    const [vente] = await VenteModel.create(
+      [
+        {
+          client_id: livraison.client_id,
+          commande_id: livraison.commande_id,
+          livraison_id: livraison._id,
+          activite: 'commercialisation',
+          date_vente: livraison.date,
+          lignes: versLignes(livraison.lignes),
+          montant_total: versDecimal(montantTotal(livraison.lignes)),
+          statut: 'validee',
+          validated_at: maintenant,
+          validated_by_id: contexte.utilisateur_id,
+        },
+      ],
+      { session },
+    );
+    const venteId = String(vente._id);
+    await journalOperationService.enregistrer({ utilisateur_id: contexte.utilisateur_id, action: 'creation', collection: 'ventes', document_id: venteId }, session);
+    return venteId;
+  },
+
+  /** Annule la vente d'une livraison annulée (sans mouvement : la livraison contrepasse ses sorties). */
+  async annulerDepuisLivraison(contexte: ContexteSession, venteId: string, motif: string, session: ClientSession): Promise<void> {
+    const vente = await VenteModel.findById(venteId, null, { session }).lean<DocumentVente>();
+    if (!vente || vente.statut === 'annulee') return;
+    if (decimal.comparer(depuisDecimal(vente.montant_retours) ?? '0', '0') > 0) {
+      throw erreurs.conflit('vente_avec_retour', 'Cette livraison a déjà un retour enregistré : annuler d’abord le retour.');
+    }
+    if (decimal.comparer(depuisDecimal(vente.montant_encaisse) ?? '0', '0') > 0) {
+      throw erreurs.conflit('vente_payee', 'Des paiements sont encore affectés à cette vente.');
+    }
+    await VenteModel.updateOne(
+      { _id: venteId },
+      { $set: { statut: 'annulee', motif_annulation: motif, annulee_at: new Date(), annulee_par_id: contexte.utilisateur_id } },
+      { session },
+    );
+    await journalOperationService.enregistrer({ utilisateur_id: contexte.utilisateur_id, action: 'annulation', collection: 'ventes', document_id: venteId }, session);
+  },
+
   /** Vente visible pour un encaissement ou un retour, avec son statut, son activité et ses lignes. */
   async lireVentePourOperation(
     contexte: ContexteSession,
     venteId: string,
-  ): Promise<{ statut: StatutOperation; activite: ActiviteVente; lignes: Map<string, LigneTarifee & { quantite_retournee: string }> }> {
-    const vente = await VenteModel.findById(venteId).lean<DocumentVente>();
+    session?: ClientSession,
+  ): Promise<{
+    statut: StatutOperation;
+    activite: ActiviteVente;
+    client_id: string;
+    commande_id: string | null;
+    lignes: Map<string, LigneTarifee & { quantite_retournee: string }>;
+  }> {
+    const vente = await VenteModel.findById(venteId, null, { session }).lean<DocumentVente>();
     if (!vente || !contexte.activites.includes(vente.activite)) {
       throw erreurs.donneesInvalides('La vente indiquée est introuvable.', { champ: 'vente_id' });
     }
     return {
       statut: vente.statut,
       activite: vente.activite,
+      client_id: String(vente.client_id),
+      commande_id: versChaine(vente.commande_id),
       lignes: new Map(
         vente.lignes.map((ligne) => [
           String(ligne.ligne_id),
           {
             produit_id: String(ligne.produit_id),
+            format_id: versChaine(ligne.format_id),
             quantite: depuisDecimal(ligne.quantite)!,
             prix_unitaire: depuisDecimal(ligne.prix_unitaire)!,
             quantite_retournee: depuisDecimal(ligne.quantite_retournee) ?? '0',
@@ -422,8 +507,8 @@ export const venteService = {
     };
   },
 
-  async lireSituation(venteId: string): Promise<SituationVente> {
-    const vente = await VenteModel.findById(venteId, { montant_total: 1, montant_encaisse: 1, montant_retours: 1 }).lean<DocumentVente>();
+  async lireSituation(venteId: string, session?: ClientSession): Promise<SituationVente> {
+    const vente = await VenteModel.findById(venteId, { montant_total: 1, montant_encaisse: 1, montant_retours: 1 }, { session }).lean<DocumentVente>();
     return vente ? situationDe(vente) : situation('0', '0', '0');
   },
 

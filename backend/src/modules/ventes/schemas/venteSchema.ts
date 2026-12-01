@@ -11,6 +11,8 @@ const ligneVenteSchema = new Schema(
   {
     ligne_id: { type: Schema.Types.ObjectId, required: true },
     produit_id: { type: Schema.Types.ObjectId, required: true },
+    /** Format de vente (sac, vrac…) ; null pour les ventes antérieures (format d'origine). */
+    format_id: { type: Schema.Types.ObjectId, default: null },
     quantite: { type: Schema.Types.Decimal128, required: true },
     prix_unitaire: { type: Schema.Types.Decimal128, required: true },
     /** Cumul des retours validés sur cette ligne, tenu dans la transaction de chaque retour. */
@@ -24,6 +26,10 @@ export const venteSchema = new Schema(
     client_id: { type: Schema.Types.ObjectId, required: true },
     /** Commande d'origine ; null pour une vente directe. */
     commande_id: { type: Schema.Types.ObjectId, default: null },
+    /** Livraison d'origine : une vente par livraison (docs/v2/06 §5). */
+    livraison_id: { type: Schema.Types.ObjectId, default: null },
+    reference: { type: String, default: null },
+    cle_idempotence: { type: String, default: null },
     activite: { type: String, enum: ACTIVITES_VENTE, required: true },
     date_vente: { type: Date, required: true },
     lignes: { type: [ligneVenteSchema], default: [] },
@@ -37,7 +43,9 @@ export const venteSchema = new Schema(
   { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }, versionKey: false },
 );
 
-// Une commande ne produit qu'une vente (document 03 : index unique partiel sur commande_id).
-venteSchema.index({ commande_id: 1 }, { unique: true, partialFilterExpression: { commande_id: { $type: 'objectId' } } });
+// Une livraison ne produit qu'une vente ; une commande peut en produire plusieurs (livraisons partielles).
+venteSchema.index({ livraison_id: 1 }, { unique: true, partialFilterExpression: { livraison_id: { $type: 'objectId' } } });
+venteSchema.index({ commande_id: 1 });
+venteSchema.index({ cle_idempotence: 1 }, { unique: true, partialFilterExpression: { cle_idempotence: { $type: 'string' } } });
 venteSchema.index({ client_id: 1, date_vente: -1 });
 venteSchema.index({ activite: 1, date_vente: -1 });
