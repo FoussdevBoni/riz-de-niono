@@ -14,7 +14,7 @@ export interface Justificatif {
 /** Dépense renvoyée par /depenses (document 04). En production, site et campagne sont obligatoires. */
 export interface Depense {
   _id: string;
-  activite: Activite;
+  activite: Activite | null;
   type_depense_id: string;
   date_depense: string;
   montant: string;
@@ -35,7 +35,7 @@ export interface Depense {
 }
 
 export interface DonneesDepense {
-  activite?: Activite;
+  activite?: Activite | null;
   type_depense_id?: string;
   date_depense?: string;
   montant?: string;

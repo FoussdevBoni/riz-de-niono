@@ -9,7 +9,7 @@ import { DialogueAction } from '../../components/DialogueAction';
 import { EnTetePage } from '../../components/EnTetePage';
 import { FicheDonnees } from '../../components/FicheDonnees';
 import { PastilleStatut } from '../../components/PastilleStatut';
-import { useActiviteCourante } from '../../hooks/useActiviteCourante';
+import { usePerimetreOperations } from '../../hooks/useActiviteCourante';
 import { useMessageNavigation } from '../../hooks/useMessageNavigation';
 import { libelleReference } from '../../hooks/useOptionsReference';
 import { useRequete } from '../../hooks/useRequete';
@@ -47,7 +47,7 @@ const TEXTES: Record<Action, { titre: string; confirmer: string }> = {
 export function AchatPage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
-  const activite = useActiviteCourante();
+  const activite = usePerimetreOperations();
   const base = `/${activite}/achats`;
   const messageInitial = useMessageNavigation();
   const [message, setMessage] = useState(messageInitial);
@@ -106,7 +106,7 @@ export function AchatPage() {
       <EnTetePage
         retour={{ to: base, libelle: 'Retour aux achats' }}
         titre={achat ? `Achat · ${libelleReference(fournisseurs, achat.fournisseur_id, 'Nom du fournisseur indisponible')}` : 'Achat'}
-        sousTitre={achat ? `${formaterDate(achat.date_achat)} · ${LIBELLES_ACTIVITES[achat.activite]}` : undefined}
+        sousTitre={achat ? `${formaterDate(achat.date_achat)} · ${achat.activite ? LIBELLES_ACTIVITES[achat.activite] : 'Général'}` : undefined}
         actions={
           achat && (
             <>
@@ -164,7 +164,7 @@ export function AchatPage() {
                   ],
                   [
                     'Fournisseur',
-                    possedePermission(profil, 'fournisseurs') ? (
+                    activite !== 'general' && possedePermission(profil, 'fournisseurs') ? (
                       <Link key="fournisseur" to={`/${activite}/fournisseurs/${fiche.fournisseur_id}`}>
                         {libelleReference(fournisseurs, fiche.fournisseur_id, 'Nom du fournisseur indisponible')}
                       </Link>
@@ -172,7 +172,7 @@ export function AchatPage() {
                       libelleReference(fournisseurs, fiche.fournisseur_id, 'Nom du fournisseur indisponible')
                     ),
                   ],
-                  ['Activité', LIBELLES_ACTIVITES[fiche.activite]],
+                  ['Activité', fiche.activite ? LIBELLES_ACTIVITES[fiche.activite] : 'Général'],
                   ...(fiche.activite === 'production'
                     ? ([
                         ['Site', fiche.site_id ? libelleReference(sites, fiche.site_id, 'Nom du site indisponible') : null],
@@ -283,7 +283,9 @@ export function AchatPage() {
                       {mouvements.map((mouvement) => (
                         <tr key={mouvement._id}>
                           <th scope="row">
-                            <Link to={`/${activite}/mouvements-stock/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
+                            {activite === 'general' ? formaterDate(mouvement.date_mouvement) : (
+                              <Link to={`/${activite}/mouvements-stock/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
+                            )}
                           </th>
                           <td>{produit(mouvement.produit_id)?.nom ?? mouvement.produit_nom ?? 'Produit hors catalogue'}</td>
                           <td className={mouvement.sens}>{LIBELLES_SENS[mouvement.sens]}</td>

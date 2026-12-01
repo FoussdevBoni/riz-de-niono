@@ -13,7 +13,7 @@ import { EtatVide } from '../../components/EtatVide';
 import { Pagination } from '../../components/Pagination';
 import { PastilleStatut } from '../../components/PastilleStatut';
 import { SelectFiltre } from '../../components/SelectFiltre';
-import { useActiviteCourante } from '../../hooks/useActiviteCourante';
+import { usePerimetreOperations } from '../../hooks/useActiviteCourante';
 import { useFiltresUrl } from '../../hooks/useFiltresUrl';
 import { libelleReference } from '../../hooks/useOptionsReference';
 import { useRequete } from '../../hooks/useRequete';
@@ -36,7 +36,7 @@ const FILTRES = ['fournisseur_id', 'statut', 'statut_reception', 'page'] as cons
 /** /:activite/achats : achats de l'activité ouverte, filtres fournisseur, statut et réception. */
 export function AchatsPage() {
   const { profil } = useSession();
-  const activite = useActiviteCourante();
+  const activite = usePerimetreOperations();
   const base = `/${activite}/achats`;
   const { filtres, definir, reinitialiser } = useFiltresUrl(FILTRES);
   const page = Number(filtres.page ?? 1);
@@ -151,11 +151,11 @@ export function AchatsPage() {
 }
 
 /** Listes de référence du formulaire d'achat ; les rattachements ne sont chargés que pour l'activité concernée. */
-function useReferencesAchat(profil: Profil | null, activite: Activite) {
+function useReferencesAchat(profil: Profil | null, activite: Activite | 'general' | null) {
   const production = activite === 'production' ? profil : null;
   return {
     fournisseurs: useFournisseursReference(profil),
-    produits: useProduitsReference(profil, activite),
+    produits: useProduitsReference(profil, activite === 'general' ? undefined : activite ?? undefined),
     sites: useSitesReference(production),
     campagnes: useCampagnesReference(production),
     unites: useUnitesReference(activite === 'transformation' ? profil : null),
@@ -164,7 +164,7 @@ function useReferencesAchat(profil: Profil | null, activite: Activite) {
 
 export function AchatNouveauPage() {
   const { profil } = useSession();
-  const activite = useActiviteCourante();
+  const activite = usePerimetreOperations();
   const navigate = useNavigationEdition();
   const [parametres] = useSearchParams();
   const references = useReferencesAchat(profil, activite);
@@ -174,7 +174,7 @@ export function AchatNouveauPage() {
       <EnTetePage titre="Nouvel achat" sousTitre="L’achat est enregistré en brouillon ; il se valide puis se réceptionne depuis sa fiche." />
       <AchatFormulaire
         {...references}
-        activite={activite}
+        activite={activite === 'general' ? null : activite}
         fournisseurInitial={parametres.get('fournisseur_id') ?? undefined}
         retour={base}
         onEnregistrer={async (donnees) => {
@@ -190,7 +190,7 @@ export function AchatNouveauPage() {
 export function AchatModifierPage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
-  const activite = useActiviteCourante();
+  const activite = usePerimetreOperations();
   const navigate = useNavigationEdition();
   const requete = useRequete((signal) => achatService.consulter(id, signal), [id]);
   const references = useReferencesAchat(profil, requete.donnees?.activite ?? activite);

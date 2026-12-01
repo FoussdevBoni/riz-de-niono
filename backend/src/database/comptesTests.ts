@@ -82,7 +82,10 @@ async function assurerUtilisateur(
   activites: Activite[],
 ): Promise<void> {
   const systeme = authentificationService.contexteSysteme();
-  const donnees = { nom, email: compte.email, mot_de_passe: compte.mot_de_passe, role_id, activites, site_ids: [], actif: true };
+  const donnees = {
+    nom, email: compte.email, mot_de_passe: compte.mot_de_passe, role_id, activites, site_ids: [], actif: true,
+    perimetre_general: role_id === await roleService.trouverIdParCode('administrateur'),
+  };
   const id = await utilisateurService.trouverIdParEmail(compte.email);
   if (id) await utilisateurService.modifier(systeme, id, donnees);
   else await utilisateurService.creer(systeme, donnees);

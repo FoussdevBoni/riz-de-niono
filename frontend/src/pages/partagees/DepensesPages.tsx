@@ -16,7 +16,7 @@ import { FicheDonnees } from '../../components/FicheDonnees';
 import { Pagination } from '../../components/Pagination';
 import { PastilleStatut } from '../../components/PastilleStatut';
 import { SelectFiltre } from '../../components/SelectFiltre';
-import { useActiviteCourante } from '../../hooks/useActiviteCourante';
+import { usePerimetreOperations } from '../../hooks/useActiviteCourante';
 import { useFiltresUrl } from '../../hooks/useFiltresUrl';
 import { useMessageNavigation } from '../../hooks/useMessageNavigation';
 import { libelleReference } from '../../hooks/useOptionsReference';
@@ -38,11 +38,11 @@ import { formaterDate, formaterMontant } from '../../utils/formatage';
 const FILTRES = ['type_depense_id', 'campagne_id', 'site_id', 'page'] as const;
 
 /** Listes de référence d'une dépense ; les rattachements ne sont chargés que pour l'activité concernée. */
-function useReferencesDepense(profil: Profil | null, activite: Activite) {
+function useReferencesDepense(profil: Profil | null, activite: Activite | 'general' | null) {
   const production = activite === 'production' ? profil : null;
   return {
     types: useTypesDepensesReference(profil),
-    materiels: useMaterielsReference(profil, activite),
+    materiels: useMaterielsReference(profil, activite === 'general' ? undefined : activite ?? undefined),
     campagnes: useCampagnesReference(production),
     sites: useSitesReference(production),
     unites: useUnitesReference(activite === 'transformation' ? profil : null),
@@ -52,7 +52,7 @@ function useReferencesDepense(profil: Profil | null, activite: Activite) {
 /** /:activite/depenses : dépenses de l'activité ouverte ; en production, filtres campagne et site en plus du type. */
 export function DepensesPage() {
   const { profil } = useSession();
-  const activite = useActiviteCourante();
+  const activite = usePerimetreOperations();
   const base = `/${activite}/depenses`;
   const { filtres, definir, reinitialiser } = useFiltresUrl(FILTRES);
   const page = Number(filtres.page ?? 1);
@@ -178,7 +178,7 @@ export function DepensesPage() {
 
 export function DepenseNouveauPage() {
   const { profil } = useSession();
-  const activite = useActiviteCourante();
+  const activite = usePerimetreOperations();
   const base = `/${activite}/depenses`;
   const navigate = useNavigationEdition();
   const references = useReferencesDepense(profil, activite);
@@ -187,7 +187,7 @@ export function DepenseNouveauPage() {
       <EnTetePage titre="Nouvelle dépense" sousTitre="La dépense est enregistrée en brouillon ; le justificatif se joint depuis sa fiche." />
       <DepenseFormulaire
         {...references}
-        activite={activite}
+        activite={activite === 'general' ? null : activite}
         retour={base}
         onEnregistrer={async (donnees) => {
           const depense = await depenseService.creer(donnees);
@@ -202,7 +202,7 @@ export function DepenseNouveauPage() {
 export function DepenseModifierPage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
-  const activite = useActiviteCourante();
+  const activite = usePerimetreOperations();
   const base = `/${activite}/depenses`;
   const navigate = useNavigationEdition();
   const requete = useRequete((signal) => depenseService.consulter(id, signal), [id]);
@@ -245,7 +245,7 @@ type Action = 'valider' | 'annuler';
 export function DepensePage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
-  const activite = useActiviteCourante();
+  const activite = usePerimetreOperations();
   const base = `/${activite}/depenses`;
   const messageInitial = useMessageNavigation();
   const [message, setMessage] = useState(messageInitial);

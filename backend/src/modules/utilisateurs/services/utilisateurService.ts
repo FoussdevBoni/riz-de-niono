@@ -23,6 +23,7 @@ export interface UtilisateurPublic {
   actif: boolean;
   role_id: string;
   activites: Activite[];
+  perimetre_general: boolean;
   site_ids: string[];
   created_at: Date;
   updated_at: Date;
@@ -36,6 +37,7 @@ export interface Profil {
   actif: boolean;
   role: { _id: string; code: string; nom: string } | null;
   activites: Activite[];
+  perimetre_general: boolean;
   site_ids: string[];
   permissions: Permission[];
 }
@@ -46,12 +48,14 @@ export interface DonneesUtilisateur {
   mot_de_passe?: string;
   role_id?: string;
   activites?: Activite[];
+  perimetre_general?: boolean;
   site_ids?: string[];
   actif?: boolean;
 }
 
 interface Perimetre {
   activites: readonly string[];
+  perimetre_general?: boolean;
   site_ids: readonly string[];
 }
 
@@ -63,6 +67,7 @@ function formater(utilisateur: DocumentUtilisateur): UtilisateurPublic {
     actif: utilisateur.actif,
     role_id: String(utilisateur.role_id),
     activites: [...utilisateur.activites],
+    perimetre_general: utilisateur.perimetre_general === true,
     site_ids: utilisateur.site_ids.map(String),
     created_at: utilisateur.created_at,
     updated_at: utilisateur.updated_at,
@@ -75,6 +80,7 @@ function formater(utilisateur: DocumentUtilisateur): UtilisateurPublic {
  * la cible doit être limitée à des sites qu'il couvre (une liste vide signifie tous les sites).
  */
 function couvre(gestionnaire: Perimetre, cible: Perimetre): boolean {
+  if (cible.perimetre_general && !gestionnaire.perimetre_general) return false;
   if (!cible.activites.every((activite) => gestionnaire.activites.includes(activite))) return false;
   if (gestionnaire.site_ids.length === 0) return true;
   return cible.site_ids.length > 0 && cible.site_ids.every((site) => gestionnaire.site_ids.includes(site));
@@ -85,6 +91,7 @@ function filtrePerimetre(contexte: ContexteSession): Record<string, unknown> {
   const filtre: Record<string, unknown> = {
     activites: { $not: { $elemMatch: { $nin: contexte.activites } } },
   };
+  if (!contexte.perimetre_general) filtre.perimetre_general = { $ne: true };
   if (contexte.site_ids.length > 0) {
     filtre.site_ids = {
       $ne: [],
@@ -95,7 +102,7 @@ function filtrePerimetre(contexte: ContexteSession): Record<string, unknown> {
 }
 
 function perimetreDe(utilisateur: DocumentUtilisateur): Perimetre {
-  return { activites: utilisateur.activites, site_ids: utilisateur.site_ids.map(String) };
+  return { activites: utilisateur.activites, perimetre_general: utilisateur.perimetre_general === true, site_ids: utilisateur.site_ids.map(String) };
 }
 
 /** Vérifie la cohérence et le périmètre d'une affectation (activités et sites). */
@@ -169,7 +176,11 @@ export const utilisateurService = {
     contexte: ContexteSession,
     donnees: Required<Pick<DonneesUtilisateur, 'nom' | 'email' | 'mot_de_passe' | 'role_id'>> & DonneesUtilisateur,
   ): Promise<UtilisateurPublic> {
-    const affectation = { activites: donnees.activites ?? [], site_ids: donnees.site_ids ?? [] };
+    const affectation = {
+      activites: donnees.activites ?? [],
+      site_ids: donnees.site_ids ?? [],
+      perimetre_general: donnees.perimetre_general ?? false,
+    };
     authentificationService.verifierRobustesse(donnees.mot_de_passe, 'mot_de_passe');
     verifierAffectation(contexte, affectation);
     await siteProductionService.verifierSitesAttribuables(affectation.site_ids);
@@ -216,9 +227,11 @@ export const utilisateurService = {
     const affectation = {
       activites: donnees.activites ?? actuel.activites,
       site_ids: donnees.site_ids ?? actuel.site_ids,
+      perimetre_general: donnees.perimetre_general ?? actuel.perimetre_general,
     };
     const changeRole = donnees.role_id !== undefined && donnees.role_id !== String(utilisateur.role_id);
     const changePerimetre =
+      affectation.perimetre_general !== actuel.perimetre_general ||
       !memesValeurs(affectation.activites, actuel.activites) || !memesValeurs(affectation.site_ids, actuel.site_ids);
     const changeActif = donnees.actif !== undefined && donnees.actif !== utilisateur.actif;
 
@@ -285,6 +298,7 @@ export const utilisateurService = {
       actif: utilisateur.actif,
       role: droits && { _id: droits._id, code: droits.code, nom: droits.nom },
       activites: [...utilisateur.activites],
+      perimetre_general: utilisateur.perimetre_general === true,
       site_ids: utilisateur.site_ids.map(String),
       permissions: droits?.permissions ?? [],
     };
@@ -342,13 +356,14 @@ export const utilisateurService = {
 
   async lirePerimetre(
     utilisateurId: string,
-  ): Promise<{ actif: boolean; role_id: string; activites: Activite[]; site_ids: string[] } | null> {
+  ): Promise<{ actif: boolean; role_id: string; activites: Activite[]; perimetre_general: boolean; site_ids: string[] } | null> {
     const utilisateur = await UtilisateurModel.findById(utilisateurId).lean<DocumentUtilisateur>();
     return utilisateur
       ? {
           actif: utilisateur.actif,
           role_id: String(utilisateur.role_id),
           activites: [...utilisateur.activites],
+          perimetre_general: utilisateur.perimetre_general === true,
           site_ids: utilisateur.site_ids.map(String),
         }
       : null;

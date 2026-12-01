@@ -10,7 +10,7 @@ export const reglementFournisseurSchema = new Schema(
   {
     achat_id: { type: Schema.Types.ObjectId, required: true, index: true },
     /** Recopiés de l'achat à la création, pour appliquer le périmètre aux listes de règlements. */
-    activite: { type: String, enum: ACTIVITES, required: true },
+    activite: { type: String, enum: [...ACTIVITES, null], default: null },
     site_id: { type: Schema.Types.ObjectId, default: null },
     date_paiement: { type: Date, required: true },
     /** Montant en FCFA. */

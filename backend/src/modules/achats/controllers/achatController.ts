@@ -50,12 +50,12 @@ function lireLignes(donnees: Donnees): LigneAchatSaisie[] | undefined {
 
 function lireDonnees(corps: unknown): DonneesAchat {
   const donnees = lireCorps(corps);
-  const activite = lireChaine(donnees, 'activite', { max: 30 });
+  const activite = donnees.activite === null ? undefined : lireChaine(donnees, 'activite', { max: 30 });
   if (activite !== undefined && !ACTIVITES.includes(activite as (typeof ACTIVITES)[number])) {
     throw erreurs.donneesInvalides(`Valeurs autorisées pour activite : ${ACTIVITES.join(', ')}.`, { champ: 'activite' });
   }
   return {
-    activite: activite as DonneesAchat['activite'],
+    activite: donnees.activite === null ? null : activite as DonneesAchat['activite'],
     fournisseur_id: lireObjectId(donnees, 'fournisseur_id'),
     date_achat: lireDate(donnees, 'date_achat'),
     site_id: lireEffacable(donnees, 'site_id', lireObjectId),
@@ -71,7 +71,7 @@ export const achatController = {
     const query = requete.query as Donnees;
     const pagination = lireParametresPagination(query);
     const filtres = {
-      activite: lireFiltreValeur(query, 'activite', ACTIVITES),
+      activite: lireFiltreValeur(query, 'activite', [...ACTIVITES, 'general'] as const),
       fournisseur_id: lireFiltreObjectId(query, 'fournisseur_id'),
       statut: lireFiltreValeur(query, 'statut', STATUTS_OPERATION),
       statut_reception: lireFiltreValeur(query, 'statut_reception', STATUTS_RECEPTION),
@@ -87,7 +87,6 @@ export const achatController = {
     const donnees = lireDonnees(requete.body);
     const achat = await achatService.creer(lireSession(reponse), {
       ...donnees,
-      activite: obligatoire(donnees.activite, 'activite'),
       fournisseur_id: obligatoire(donnees.fournisseur_id, 'fournisseur_id'),
       date_achat: obligatoire(donnees.date_achat, 'date_achat'),
       lignes: obligatoire(donnees.lignes, 'lignes'),

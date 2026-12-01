@@ -18,6 +18,7 @@ export interface Profil {
   role: { _id: string; code: string; nom: string } | null;
   activites: Activite[];
   /** Liste vide : tous les sites. */
+  perimetre_general?: boolean;
   site_ids: string[];
   permissions: Permission[];
 }

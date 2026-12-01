@@ -15,7 +15,6 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 - Registre de l'argent : pas de collection `paiements` unique. Les mouvements d'argent sont les encaissements (entrées clients, avec `affectations` aux ventes), les règlements fournisseurs (sorties) et les remboursements d'avoirs. Chaque somme n'existe qu'une fois ; affecter une avance ou utiliser un avoir n'est jamais un nouveau paiement.
 - Livraisons, réservations, avoirs, devis, mise en sacs : collections dédiées. Réceptions et retours fournisseurs : sous-documents de l'achat.
 - Statuts de commande V1 conservés (`en_cours`, `en_expedition`) et complétés (`partiellement_livree`, `soldee`).
-- Activité des achats : toujours renseignée (déduite côté interface) ; le « périmètre général » (A3) n'est pas encore implémenté.
 
 ## Fait (backend, commits sur `v2`)
 
@@ -31,14 +30,17 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 - Vente rapide (`POST /ventes/rapide`) : client existant ou nouveau, mise en sacs, paiement, avoir, en une transaction.
 - Nouveaux modules de permission : devis, conditionnements, avoirs, retours_fournisseurs, site_web, messages_site, rapports.
 - Achats : schéma préparé (format par ligne, quantités reçues/retournées, réceptions et retours en sous-documents) ; règlement validé dans une transaction (`enregistrerValideDansTransaction`).
+- A3 : l'API et les pages « Opérations générales » couvrent les achats et dépenses sans activité, avec un droit explicite sur l'utilisateur. Les règlements fournisseurs héritent du périmètre de l'achat. Le filtre `activite=general` cible ces opérations. Le formulaire utilisateur expose le droit. La migration 003 attribue le droit aux administrateurs existants sans écraser une attribution explicite.
+- Vérifications A3 : test ciblé des achats et règlements généraux réussi sur `riz_de_niono_v2_tests`. Migration 003 simulée sur `riz_de_niono_v2_dev`. Parcours des dépenses générales à vérifier de bout en bout.
+- Démarrage de l'API rétabli après correction des sous-schémas Mongoose des conditionnements et des avoirs.
 
 ## Reste à faire
 
 - Achats : logique des réceptions partielles, achat complet (réception + paiement), retours fournisseurs, routes.
-- Migration 002 sur la base de tests ; migration des droits (nouveaux modules dans les rôles existants).
+- Migration 002 sur la base de tests ; vérification et application de la migration 003 sur les bases V2 ; migration des droits (nouveaux modules dans les rôles existants).
 - Tests d'intégration des nouveaux parcours ; non-régression complète (les tests V1 de commandes/encaissements doivent être revus après les changements).
 - Dépenses payées en plusieurs fois, opérations agricoles sans campagne + rattachement, transformation enrichie (plusieurs sorties, mise en sacs, frais), valorisation des récoltes et régularisations, rapports.
-- Transverses : notifications, recherche globale, documents PDF, journal lisible, modèles de droits, périmètre général.
+- Transverses : notifications, recherche globale, documents PDF, journal lisible, modèles de droits.
 - Site web : CMS, médias, messages, API publique `/api/v1/site`, frontend `site-web/`.
 - Frontend de gestion : navigation unifiée, accueil global, formulaires combinés, pages des nouveaux modules, administration du site.
 - Vérification globale, navigateur, build, push.

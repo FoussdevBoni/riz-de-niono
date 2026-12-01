@@ -7,7 +7,7 @@ export type ModePaiement = 'especes' | 'virement' | 'cheque' | 'mobile_money';
 export interface ReglementFournisseur {
   _id: string;
   achat_id: string;
-  activite: Activite;
+  activite: Activite | null;
   site_id: string | null;
   date_paiement: string;
   montant: string;

@@ -7,7 +7,7 @@ import { reglementFournisseurSchema, type ModePaiement } from '../schemas/reglem
 export interface DocumentReglementFournisseur {
   _id: Types.ObjectId;
   achat_id: Types.ObjectId;
-  activite: Activite;
+  activite: Activite | null;
   site_id: Types.ObjectId | null;
   date_paiement: Date;
   montant: Types.Decimal128;

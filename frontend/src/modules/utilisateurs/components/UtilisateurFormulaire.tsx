@@ -13,7 +13,7 @@ import type { Activite, Profil } from '../../profil/types/profilTypes';
 import type { Role } from '../../roles/types/roleTypes';
 import type { DonneesUtilisateur, UtilisateurResume } from '../types/utilisateurTypes';
 
-const CHAMPS = ['nom', 'email', 'mot_de_passe', 'role_id', 'activites', 'site_ids', 'actif'] as const;
+const CHAMPS = ['nom', 'email', 'mot_de_passe', 'role_id', 'activites', 'site_ids', 'perimetre_general', 'actif'] as const;
 
 /**
  * Formulaire d'un utilisateur. Le gestionnaire n'attribue que les activités et sites de son propre périmètre
@@ -42,6 +42,7 @@ export function UtilisateurFormulaire({
   const [motDePasse, setMotDePasse] = useState('');
   const [roleId, setRoleId] = useChampBrouillon('roleId', utilisateur?.role_id ?? '');
   const [activites, setActivites] = useChampBrouillon<string[]>('activites', utilisateur?.activites ?? []);
+  const [perimetreGeneral, setPerimetreGeneral] = useChampBrouillon('perimetreGeneral', utilisateur?.perimetre_general ?? false);
   const [tousSites, setTousSites] = useChampBrouillon('tousSites', utilisateur ? utilisateur.site_ids.length === 0 && !gestionnaireLimite : !gestionnaireLimite);
   const [siteIds, setSiteIds] = useChampBrouillon<string[]>('siteIds', utilisateur?.site_ids ?? []);
   const { envoi, executer, erreurChamp, erreurGenerale } = useEnvoiFormulaire();
@@ -63,6 +64,7 @@ export function UtilisateurFormulaire({
     if (!proprecompte) {
       donnees.role_id = roleId;
       donnees.activites = activites as Activite[];
+      if (profil?.perimetre_general) donnees.perimetre_general = perimetreGeneral;
       donnees.site_ids = tousSites ? [] : siteIds;
     }
     void executer(() => onEnregistrer(donnees));
@@ -119,6 +121,15 @@ export function UtilisateurFormulaire({
         erreur={erreurChamp('activites')}
         aide="Seules les activités de votre propre périmètre peuvent être attribuées."
       />
+      {profil?.perimetre_general && (
+        <fieldset className="champ champ-cases">
+          <legend className="champ__libelle">Opérations générales</legend>
+          <label className="champ-cases__option">
+            <input type="checkbox" checked={perimetreGeneral} disabled={proprecompte} onChange={(evenement) => setPerimetreGeneral(evenement.target.checked)} />
+            <span>Autoriser les opérations sans activité</span>
+          </label>
+        </fieldset>
+      )}
       <fieldset className="champ champ-cases">
         <legend className="champ__libelle">Sites autorisés</legend>
         <label className="champ-cases__option">

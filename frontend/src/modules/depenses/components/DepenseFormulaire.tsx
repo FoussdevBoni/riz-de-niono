@@ -35,7 +35,7 @@ export function DepenseFormulaire({
   onEnregistrer,
 }: {
   depense?: Depense;
-  activite: Activite;
+  activite: Activite | null;
   types: TypeDepense[];
   materiels: Materiel[];
   campagnes: CampagneAgricole[];
@@ -55,7 +55,7 @@ export function DepenseFormulaire({
 
   const optionsTypes = types.filter((type) => type.actif || type._id === typeId).map((type) => ({ valeur: type._id, libelle: type.nom }));
   const optionsMateriels = materiels
-    .filter((materiel) => (materiel.actif && materiel.activites.includes(activite)) || materiel._id === materielId)
+    .filter((materiel) => (materiel.actif && (!activite || materiel.activites.includes(activite))) || materiel._id === materielId)
     .map((materiel) => ({ valeur: materiel._id, libelle: materiel.nom }));
   const optionsUnites = unites.filter((unite) => unite.actif || unite._id === uniteId).map((unite) => ({ valeur: unite._id, libelle: unite.nom }));
 

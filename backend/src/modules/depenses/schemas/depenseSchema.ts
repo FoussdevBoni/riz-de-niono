@@ -20,7 +20,7 @@ const justificatifSchema = new Schema(
 
 export const depenseSchema = new Schema(
   {
-    activite: { type: String, enum: ACTIVITES, required: true },
+    activite: { type: String, enum: [...ACTIVITES, null], default: null },
     type_depense_id: { type: Schema.Types.ObjectId, required: true },
     date_depense: { type: Date, required: true },
     /** Montant en FCFA. */

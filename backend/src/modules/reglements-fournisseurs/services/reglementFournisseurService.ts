@@ -1,3 +1,4 @@
+import { couvreActivite, couvreSiteOperation } from '../../authentification/services/authentificationService.js';
 import { decimal, depuisDecimal, versDecimal, versObjectIds } from '../../../database/decimalMongo.js';
 import { STATUTS_OPERATION, type StatutOperation } from '../../../database/operationValidableSchema.js';
 import { executerTransaction } from '../../../database/transactionMongo.js';
@@ -18,7 +19,7 @@ export { MODES_PAIEMENT, STATUTS_OPERATION, type ModePaiement, type StatutOperat
 export interface ReglementFournisseurPublic {
   _id: string;
   achat_id: string;
-  activite: Activite;
+  activite: Activite | null;
   site_id: string | null;
   date_paiement: Date;
   montant: string;
@@ -53,7 +54,7 @@ function formater(reglement: DocumentReglementFournisseur): ReglementFournisseur
   return {
     _id: String(reglement._id),
     achat_id: String(reglement.achat_id),
-    activite: reglement.activite,
+    activite: reglement.activite ?? null,
     site_id: versChaine(reglement.site_id),
     date_paiement: reglement.date_paiement,
     montant: decimal.normaliser(depuisDecimal(reglement.montant)!),
@@ -73,8 +74,8 @@ function formater(reglement: DocumentReglementFournisseur): ReglementFournisseur
 /** Même règle de visibilité que l'achat : activité du périmètre et site couvert s'il y en a un. */
 function estVisible(contexte: ContexteSession, reglement: Pick<DocumentReglementFournisseur, 'activite' | 'site_id'>): boolean {
   return (
-    contexte.activites.includes(reglement.activite) &&
-    (!reglement.site_id || authentificationService.couvreSites(contexte, [String(reglement.site_id)]))
+    couvreActivite(contexte, reglement.activite) &&
+    couvreSiteOperation(contexte, reglement.site_id ? String(reglement.site_id) : null)
   );
 }
 
@@ -100,16 +101,17 @@ function verifierBrouillon(reglement: DocumentReglementFournisseur): void {
 export const reglementFournisseurService = {
   async lister(
     contexte: ContexteSession,
-    filtres: { achat_id?: string; activite?: Activite },
+    filtres: { achat_id?: string; activite?: Activite | 'general' },
     pagination: ParametresPagination,
   ): Promise<PageResultats<ReglementFournisseurPublic>> {
     // Comme pour les achats : une activité demandée hors du périmètre renvoie 403.
-    if (filtres.activite && !contexte.activites.includes(filtres.activite)) {
+    if (filtres.activite && !couvreActivite(contexte, filtres.activite === 'general' ? null : filtres.activite)) {
       throw erreurs.accesRefuse(`Votre périmètre n'inclut pas l'activité ${filtres.activite}.`);
     }
-    const filtre: Record<string, unknown> = { activite: filtres.activite ?? { $in: contexte.activites } };
+    const filtre: Record<string, unknown> = { activite: filtres.activite === 'general' ? null : filtres.activite ?? { $in: contexte.perimetre_general ? [...contexte.activites, null] : contexte.activites } };
     if (authentificationService.estLimiteAuxSites(contexte)) {
-      filtre.$or = [{ site_id: null }, { site_id: { $in: versObjectIds(contexte.site_ids) } }];
+      const sites = versObjectIds(contexte.site_ids);
+      filtre.site_id = { $in: contexte.perimetre_general ? [...sites, null] : sites };
     }
     if (filtres.achat_id) filtre.achat_id = filtres.achat_id;
     const [reglements, total] = await Promise.all([
@@ -172,7 +174,7 @@ export const reglementFournisseurService = {
   /** Règlement validé dans la transaction d'un achat complet (argent versé en même temps que l'achat). */
   async enregistrerValideDansTransaction(
     contexte: ContexteSession,
-    donnees: { achat_id: string; activite: string; site_id: string | null; date_paiement: Date; montant: string; mode: string; reference?: string | null },
+    donnees: { achat_id: string; activite: Activite | null; site_id: string | null; date_paiement: Date; montant: string; mode: string; reference?: string | null },
     session: import('mongoose').ClientSession,
   ): Promise<string> {
     const maintenant = new Date();

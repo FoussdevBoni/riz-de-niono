@@ -22,12 +22,12 @@ import { depenseService, type DonneesDepense } from '../services/depenseService.
 
 function lireDonnees(corps: unknown): DonneesDepense {
   const donnees = lireCorps(corps);
-  const activite = lireChaine(donnees, 'activite', { max: 30 });
+  const activite = donnees.activite === null ? undefined : lireChaine(donnees, 'activite', { max: 30 });
   if (activite !== undefined && !ACTIVITES.includes(activite as Activite)) {
     throw erreurs.donneesInvalides(`Valeurs autorisées pour activite : ${ACTIVITES.join(', ')}.`, { champ: 'activite' });
   }
   return {
-    activite: activite as Activite | undefined,
+    activite: donnees.activite === null ? null : activite as Activite | undefined,
     type_depense_id: lireObjectId(donnees, 'type_depense_id'),
     date_depense: lireDate(donnees, 'date_depense'),
     montant: lireQuantite(donnees, 'montant'),
@@ -45,7 +45,7 @@ export const depenseController = {
     const query = requete.query as Donnees;
     const pagination = lireParametresPagination(query);
     const filtres = {
-      activite: lireFiltreValeur(query, 'activite', ACTIVITES),
+      activite: lireFiltreValeur(query, 'activite', [...ACTIVITES, 'general'] as const),
       site_id: lireFiltreObjectId(query, 'site_id'),
       campagne_id: lireFiltreObjectId(query, 'campagne_id'),
       type_depense_id: lireFiltreObjectId(query, 'type_depense_id'),
@@ -61,7 +61,6 @@ export const depenseController = {
     const donnees = lireDonnees(requete.body);
     const depense = await depenseService.creer(lireSession(reponse), {
       ...donnees,
-      activite: obligatoire(donnees.activite, 'activite'),
       type_depense_id: obligatoire(donnees.type_depense_id, 'type_depense_id'),
       date_depense: obligatoire(donnees.date_depense, 'date_depense'),
       montant: obligatoire(donnees.montant, 'montant'),

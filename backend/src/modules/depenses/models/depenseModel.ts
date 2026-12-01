@@ -17,7 +17,7 @@ export interface DocumentJustificatif {
 
 export interface DocumentDepense {
   _id: Types.ObjectId;
-  activite: Activite;
+  activite: Activite | null;
   type_depense_id: Types.ObjectId;
   date_depense: Date;
   montant: Types.Decimal128;

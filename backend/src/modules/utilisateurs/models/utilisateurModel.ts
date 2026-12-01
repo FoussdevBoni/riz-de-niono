@@ -10,6 +10,7 @@ export interface DocumentUtilisateur {
   actif: boolean;
   role_id: Types.ObjectId;
   activites: Activite[];
+  perimetre_general?: boolean;
   site_ids: Types.ObjectId[];
   created_at: Date;
   updated_at: Date;

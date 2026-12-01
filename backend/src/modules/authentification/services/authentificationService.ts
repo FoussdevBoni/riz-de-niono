@@ -28,6 +28,7 @@ export interface ContexteSession {
   permissions: Permission[];
   activites: Activite[];
   /** Liste vide : tous les sites. */
+  perimetre_general?: boolean;
   site_ids: string[];
 }
 
@@ -128,6 +129,7 @@ export const authentificationService = {
       role_id: perimetre.role_id,
       permissions: droits?.permissions ?? [],
       activites: perimetre.activites,
+      perimetre_general: perimetre.perimetre_general,
       site_ids: perimetre.site_ids,
     };
   },
@@ -192,6 +194,7 @@ export const authentificationService = {
       role_id: null,
       permissions: MODULES_PERMISSIONS.flatMap((module) => ACTIONS_PERMISSIONS.map((action) => ({ module, action }))),
       activites: [...ACTIVITES],
+      perimetre_general: true,
       site_ids: [],
     };
   },
@@ -307,3 +310,12 @@ export const authentificationService = {
     return timingSafeEqual(attendue, calculee);
   },
 };
+
+export function couvreActivite(contexte: ContexteSession, activite: Activite | null | undefined): boolean {
+  return activite ? contexte.activites.includes(activite) : contexte.perimetre_general === true;
+}
+
+export function couvreSiteOperation(contexte: ContexteSession, siteId: string | null): boolean {
+  if (siteId) return authentificationService.couvreSites(contexte, [siteId]);
+  return !authentificationService.estLimiteAuxSites(contexte) || contexte.perimetre_general === true;
+}

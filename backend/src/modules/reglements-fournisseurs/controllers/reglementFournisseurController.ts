@@ -48,7 +48,7 @@ export const reglementFournisseurController = {
     reponse.json(
       await reglementFournisseurService.lister(
         lireSession(reponse),
-        { achat_id: lireFiltreObjectId(query, 'achat_id'), activite: lireFiltreValeur(query, 'activite', ACTIVITES) },
+        { achat_id: lireFiltreObjectId(query, 'achat_id'), activite: lireFiltreValeur(query, 'activite', [...ACTIVITES, 'general'] as const) },
         pagination,
       ),
     );

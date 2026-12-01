@@ -282,10 +282,12 @@ export const produitService = {
   },
 
   /** Vérifie qu'un produit peut être acheté pour une activité : actif et utilisé par cette activité. */
-  async verifierProduitAchetable(id: string, activite: Activite, champ: string): Promise<void> {
-    if (!(await ProduitModel.exists({ _id: id, actif: true, activites: activite }))) {
+  async verifierProduitAchetable(id: string, activite: Activite | null, champ: string): Promise<void> {
+    if (!(await ProduitModel.exists({ _id: id, actif: true, ...(activite ? { activites: activite } : {}) }))) {
       throw erreurs.donneesInvalides(
-        `Le produit indiqué est introuvable, archivé ou non utilisé en ${activite}.`,
+        activite
+          ? `Le produit indiqué est introuvable, archivé ou non utilisé en ${activite}.`
+          : 'Le produit indiqué est introuvable ou archivé.',
         { champ },
         'produit_non_achetable',
       );

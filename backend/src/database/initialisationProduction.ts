@@ -55,6 +55,7 @@ async function initialiser(): Promise<void> {
     email,
     mot_de_passe: motDePasse,
     role_id: roleAdministrateur,
+    perimetre_general: true,
     activites: ['production', 'transformation', 'commercialisation'],
     site_ids: [],
     actif: true,

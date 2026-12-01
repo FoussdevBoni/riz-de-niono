@@ -1,3 +1,4 @@
+import { couvreActivite, couvreSiteOperation } from '../../authentification/services/authentificationService.js';
 import { decimal, depuisDecimal, versDecimal, versObjectIds } from '../../../database/decimalMongo.js';
 import { STATUTS_OPERATION, type StatutOperation } from '../../../database/operationValidableSchema.js';
 import { executerTransaction } from '../../../database/transactionMongo.js';
@@ -31,7 +32,7 @@ export interface JustificatifPublic {
 
 export interface DepensePublique {
   _id: string;
-  activite: Activite;
+  activite: Activite | null;
   type_depense_id: string;
   date_depense: Date;
   montant: string;
@@ -52,7 +53,7 @@ export interface DepensePublique {
 }
 
 export interface DonneesDepense {
-  activite?: Activite;
+  activite?: Activite | null;
   type_depense_id?: string;
   date_depense?: Date;
   montant?: string;
@@ -70,7 +71,7 @@ function formater(depense: DocumentDepense): DepensePublique {
   const justificatif = depense.justificatif;
   return {
     _id: String(depense._id),
-    activite: depense.activite,
+    activite: depense.activite ?? null,
     type_depense_id: String(depense.type_depense_id),
     date_depense: depense.date_depense,
     montant: decimal.normaliser(depuisDecimal(depense.montant)!),
@@ -106,8 +107,8 @@ async function trouverVisible(contexte: ContexteSession, id: string): Promise<Do
   const depense = await DepenseModel.findById(id).lean<DocumentDepense>();
   const visible =
     depense &&
-    contexte.activites.includes(depense.activite) &&
-    (!depense.site_id || authentificationService.couvreSites(contexte, [String(depense.site_id)]));
+    couvreActivite(contexte, depense.activite) &&
+    couvreSiteOperation(contexte, depense.site_id ? String(depense.site_id) : null);
   if (!visible) throw erreurs.ressourceIntrouvable('Dépense introuvable.');
   return depense;
 }
@@ -123,7 +124,10 @@ async function verifierSaisie(
   depense: Required<DonneesDepense>,
   { nouvelleUnite = true }: { nouvelleUnite?: boolean } = {},
 ): Promise<void> {
-  if (!contexte.activites.includes(depense.activite)) {
+  if (!depense.site_id && !couvreSiteOperation(contexte, null)) {
+    throw erreurs.accesRefuse('Votre périmètre ne couvre pas les opérations sans site.');
+  }
+  if (!couvreActivite(contexte, depense.activite)) {
     throw erreurs.accesRefuse(`Votre périmètre n'inclut pas l'activité ${depense.activite}.`);
   }
   if (depense.activite === 'production') {
@@ -154,7 +158,7 @@ async function verifierSaisie(
 
 function etatSaisi(depense: DocumentDepense): Required<DonneesDepense> {
   return {
-    activite: depense.activite,
+    activite: depense.activite ?? null,
     type_depense_id: String(depense.type_depense_id),
     date_depense: depense.date_depense,
     montant: depuisDecimal(depense.montant)!,
@@ -181,18 +185,19 @@ async function verifierCampagneModifiable(depense: DocumentDepense): Promise<voi
 export const depenseService = {
   async lister(
     contexte: ContexteSession,
-    filtres: { activite?: Activite; site_id?: string; campagne_id?: string; type_depense_id?: string },
+    filtres: { activite?: Activite | 'general'; site_id?: string; campagne_id?: string; type_depense_id?: string },
     pagination: ParametresPagination,
   ): Promise<PageResultats<DepensePublique>> {
-    if (filtres.activite && !contexte.activites.includes(filtres.activite)) {
+    if (filtres.activite && !couvreActivite(contexte, filtres.activite === 'general' ? null : filtres.activite)) {
       throw erreurs.accesRefuse(`Votre périmètre n'inclut pas l'activité ${filtres.activite}.`);
     }
-    const filtre: Record<string, unknown> = { activite: filtres.activite ?? { $in: contexte.activites } };
+    const filtre: Record<string, unknown> = { activite: filtres.activite === 'general' ? null : filtres.activite ?? { $in: contexte.perimetre_general ? [...contexte.activites, null] : contexte.activites } };
     if (filtres.site_id) {
       authentificationService.exigerSite(contexte, filtres.site_id);
       filtre.site_id = filtres.site_id;
     } else if (authentificationService.estLimiteAuxSites(contexte)) {
-      filtre.$or = [{ site_id: null }, { site_id: { $in: versObjectIds(contexte.site_ids) } }];
+      const sites = versObjectIds(contexte.site_ids);
+      filtre.site_id = { $in: contexte.perimetre_general ? [...sites, null] : sites };
     }
     if (filtres.campagne_id) filtre.campagne_id = filtres.campagne_id;
     if (filtres.type_depense_id) filtre.type_depense_id = filtres.type_depense_id;
@@ -209,10 +214,11 @@ export const depenseService = {
 
   async creer(
     contexte: ContexteSession,
-    donnees: Required<Pick<DonneesDepense, 'activite' | 'type_depense_id' | 'date_depense' | 'montant' | 'libelle'>> & DonneesDepense,
+    donnees: Required<Pick<DonneesDepense, 'type_depense_id' | 'date_depense' | 'montant' | 'libelle'>> & DonneesDepense,
   ): Promise<DepensePublique> {
     const depense: Required<DonneesDepense> = {
       ...donnees,
+      activite: donnees.activite ?? null,
       site_id: donnees.site_id ?? null,
       campagne_id: donnees.campagne_id ?? null,
       unite_transformation_id: donnees.unite_transformation_id ?? null,

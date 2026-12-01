@@ -17,7 +17,7 @@ export interface LigneAchat {
 /** Achat renvoyé par /achats (document 04), avec ses montants calculés par l'API. */
 export interface Achat {
   _id: string;
-  activite: Activite;
+  activite: Activite | null;
   fournisseur_id: string;
   date_achat: string;
   site_id: string | null;
@@ -50,7 +50,7 @@ export interface LigneAchatSaisie {
 
 /** Saisie d'un achat : les lignes transmises remplacent toutes les lignes. */
 export interface DonneesAchat {
-  activite?: Activite;
+  activite?: Activite | null;
   fournisseur_id?: string;
   date_achat?: string;
   site_id?: string | null;

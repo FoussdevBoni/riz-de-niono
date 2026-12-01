@@ -25,7 +25,7 @@ const ligneAchatSchema = new Schema(
 
 export const achatSchema = new Schema(
   {
-    activite: { type: String, enum: ACTIVITES, required: true },
+    activite: { type: String, enum: [...ACTIVITES, null], default: null },
     fournisseur_id: { type: Schema.Types.ObjectId, required: true },
     date_achat: { type: Date, required: true },
     site_id: { type: Schema.Types.ObjectId, default: null },

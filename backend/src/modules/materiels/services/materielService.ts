@@ -181,9 +181,14 @@ export const materielService = {
   /* Opérations internes appelées par le service Dépenses. */
 
   /** Matériel actif utilisé par l'activité de la dépense. */
-  async verifierMaterielAttribuable(id: string, activite: Activite): Promise<void> {
-    if (!(await MaterielModel.exists({ _id: id, actif: true, activites: activite }))) {
-      throw erreurs.donneesInvalides(`Le matériel indiqué est introuvable, archivé ou non utilisé en ${activite}.`, { champ: 'materiel_id' });
+  async verifierMaterielAttribuable(id: string, activite: Activite | null): Promise<void> {
+    if (!(await MaterielModel.exists({ _id: id, actif: true, ...(activite ? { activites: activite } : {}) }))) {
+      throw erreurs.donneesInvalides(
+        activite
+          ? `Le matériel indiqué est introuvable, archivé ou non utilisé en ${activite}.`
+          : 'Le matériel indiqué est introuvable ou archivé.',
+        { champ: 'materiel_id' },
+      );
     }
   },
 };

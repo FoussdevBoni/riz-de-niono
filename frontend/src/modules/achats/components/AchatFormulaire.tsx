@@ -62,7 +62,7 @@ export function AchatFormulaire({
   onEnregistrer,
 }: {
   achat?: Achat;
-  activite: Activite;
+  activite: Activite | null;
   fournisseurs: Fournisseur[];
   produits: Produit[];
   sites: SiteProduction[];
@@ -98,7 +98,7 @@ export function AchatFormulaire({
     .filter((campagne) => (campagne.statut !== 'cloturee' && (!siteId || campagne.site_ids.includes(siteId))) || campagne._id === campagneId)
     .map((campagne) => ({ valeur: campagne._id, libelle: `${campagne.nom} (${campagne.code})` }));
   const optionsUnites = unites.filter((unite) => unite.actif || unite._id === uniteId).map((unite) => ({ valeur: unite._id, libelle: unite.nom }));
-  const articles = produits.filter((produit) => produit.activites.includes(activite));
+  const articles = produits.filter((produit) => !activite || produit.activites.includes(activite));
 
   function changerLigne(cle: number, modification: Partial<LigneSaisie>) {
     setLignes((actuelles) => actuelles.map((ligne) => (ligne.cle === cle ? { ...ligne, ...modification } : ligne)));

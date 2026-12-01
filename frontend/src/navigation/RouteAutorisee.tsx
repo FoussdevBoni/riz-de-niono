@@ -16,7 +16,7 @@ export function RouteAutorisee({
   action,
   children,
 }: {
-  activite?: Activite;
+  activite?: Activite | 'general';
   module: string;
   action?: CodeAction;
   children: ReactNode;
@@ -24,7 +24,7 @@ export function RouteAutorisee({
   const { profil } = useSession();
   const location = useLocation();
   const autorise =
-    (!activite || possedeActivite(profil, activite)) &&
+    (activite === 'general' ? profil?.perimetre_general : !activite || possedeActivite(profil, activite)) &&
     possedePermission(profil, module) &&
     (!action || possedePermission(profil, module, action));
   if (!autorise) return <Navigate to="/403" replace state={{ depuis: location.pathname }} />;

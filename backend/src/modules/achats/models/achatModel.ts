@@ -14,7 +14,7 @@ export interface DocumentLigneAchat {
 
 export interface DocumentAchat {
   _id: Types.ObjectId;
-  activite: Activite;
+  activite: Activite | null;
   fournisseur_id: Types.ObjectId;
   date_achat: Date;
   site_id: Types.ObjectId | null;

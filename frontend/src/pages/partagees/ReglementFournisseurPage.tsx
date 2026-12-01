@@ -9,7 +9,7 @@ import { DialogueAction } from '../../components/DialogueAction';
 import { EnTetePage } from '../../components/EnTetePage';
 import { FicheDonnees } from '../../components/FicheDonnees';
 import { PastilleStatut } from '../../components/PastilleStatut';
-import { useActiviteCourante } from '../../hooks/useActiviteCourante';
+import { usePerimetreOperations } from '../../hooks/useActiviteCourante';
 import { useMessageNavigation } from '../../hooks/useMessageNavigation';
 import { useRequete } from '../../hooks/useRequete';
 import { useSession } from '../../modules/authentification/hooks/useSession';
@@ -31,7 +31,7 @@ type Action = 'valider' | 'annuler';
 export function ReglementFournisseurPage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
-  const activite = useActiviteCourante();
+  const activite = usePerimetreOperations();
   const base = `/${activite}/reglements-fournisseurs`;
   const messageInitial = useMessageNavigation();
   const [message, setMessage] = useState(messageInitial);
@@ -91,7 +91,7 @@ export function ReglementFournisseurPage() {
                     'Achat indisponible'
                   ),
                 ],
-                ['Activité', LIBELLES_ACTIVITES[fiche.activite]],
+                ['Activité', fiche.activite ? LIBELLES_ACTIVITES[fiche.activite] : 'Général'],
                 ['Montant', formaterMontant(fiche.montant)],
                 ['Date du paiement', formaterDate(fiche.date_paiement)],
                 ['Mode', LIBELLES_MODES[fiche.mode]],

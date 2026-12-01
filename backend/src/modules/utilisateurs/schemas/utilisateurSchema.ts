@@ -14,6 +14,7 @@ export const utilisateurSchema = new Schema(
     /** Activités accessibles à l'utilisateur. */
     activites: { type: [{ type: String, enum: ACTIVITES }], default: [] },
     /** Sites de production autorisés ; une liste vide signifie tous les sites. */
+    perimetre_general: { type: Boolean, default: false },
     site_ids: { type: [Schema.Types.ObjectId], default: [] },
   },
   { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }, versionKey: false },

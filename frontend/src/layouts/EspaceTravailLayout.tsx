@@ -45,7 +45,7 @@ import { Alerte } from '../components/Alerte';
 import { useLibellesColonnes } from '../hooks/useLibellesColonnes';
 import { useSession } from '../modules/authentification/hooks/useSession';
 import type { Activite } from '../modules/profil/types/profilTypes';
-import { espacesAutorises, filtrerSections, menuAdministration, type EntreeMenu, type SectionMenu } from '../navigation/menusNavigation';
+import { achatsEtDepenses, espacesAutorises, filtrerSections, menuAdministration, type EntreeMenu, type SectionMenu } from '../navigation/menusNavigation';
 import { confirmationEdition, consommerRetour, originesEdition, retourEdition } from '../utils/retourEdition';
 
 const ICONES: Record<string, LucideIcon> = {
@@ -161,8 +161,10 @@ export function EspaceTravailLayout() {
   const espace = espaces.find(({ code }) => pathname.split('/')[1] === code);
   const administration = filtrerSections(profil, [menuAdministration]);
   const dansAdministration = pathname.startsWith('/administration');
-  const sections = espace ? filtrerSections(profil, espace.sections) : dansAdministration ? administration : [];
-  const base = espace ? `/${espace.code}` : '/administration';
+  const dansGeneral = pathname.startsWith('/general/');
+  const general = profil?.perimetre_general ? filtrerSections(profil, [{ ...achatsEtDepenses, titre: 'Opérations générales' }]) : [];
+  const sections = espace ? filtrerSections(profil, espace.sections) : dansAdministration ? administration : dansGeneral ? general : [];
+  const base = espace ? `/${espace.code}` : dansGeneral ? '/general' : '/administration';
   const entrees = sections.flatMap((section) => section.entrees);
 
   const priorites = espace ? PRINCIPAUX[espace.code] : [];
@@ -174,7 +176,7 @@ export function EspaceTravailLayout() {
   const segment = pathname.split('/')[2];
   const sectionCourante = sections.find((section) => section.entrees.some(({ chemin }) => chemin === segment));
   const entreeCourante = sectionCourante?.entrees.find(({ chemin }) => chemin === segment);
-  const libelleEspace = espace?.libelle ?? (dansAdministration ? 'Administration' : 'Espace de travail');
+  const libelleEspace = espace?.libelle ?? (dansAdministration ? 'Administration' : dansGeneral ? 'Opérations générales' : 'Espace de travail');
 
   useEffect(() => {
     const retour = retourEdition;
@@ -312,6 +314,7 @@ export function EspaceTravailLayout() {
         {selecteurActivites('laterale')}
         <nav className="navigation-laterale__liens" aria-label={`Navigation : ${libelleEspace}`}>
           {sections.map((section) => <SectionNavigation key={section.titre} section={section} base={base} />)}
+          {!dansGeneral && general.map((section) => <SectionNavigation key={section.titre} section={section} base="/general" />)}
         </nav>
         {!dansAdministration && administration.length > 0 && (
           <div className="navigation-laterale__pied">
@@ -387,6 +390,7 @@ export function EspaceTravailLayout() {
             if (!liens.length) return null;
             return <SectionNavigation key={section.titre} section={{ ...section, entrees: liens }} base={base} />;
           })}
+          {!dansGeneral && general.map((section) => <SectionNavigation key={section.titre} section={section} base="/general" />)}
           {!dansAdministration && administration.length > 0 && (
             <div className="navigation-section">
               <p className="navigation-section__titre">Compte</p>

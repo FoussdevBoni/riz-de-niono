@@ -9,6 +9,7 @@ export interface UtilisateurResume {
   role_id: string;
   activites: Activite[];
   /** Liste vide : tous les sites. */
+  perimetre_general?: boolean;
   site_ids: string[];
   created_at: string;
   updated_at: string;
@@ -24,6 +25,7 @@ export interface DonneesUtilisateur {
   mot_de_passe?: string;
   role_id?: string;
   activites?: Activite[];
+  perimetre_general?: boolean;
   site_ids?: string[];
   actif?: boolean;
 }

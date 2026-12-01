@@ -15,7 +15,7 @@ export function useAchatsFournisseur(profil: Profil | null, activite: Activite, 
 }
 
 /** Achats validés de l'activité, pour choisir l'achat d'un règlement (les plus récents d'abord). */
-export function useAchatsReglables(profil: Profil | null, activite: Activite): Achat[] {
+export function useAchatsReglables(profil: Profil | null, activite: Activite | 'general'): Achat[] {
   return useListeReference(
     possedePermission(profil, 'achats')
       ? async (signal) => (await achatService.lister({ activite, statut: 'validee', taille_page: 100 }, signal)).items

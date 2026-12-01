@@ -1,3 +1,4 @@
+import { couvreActivite, couvreSiteOperation } from '../../authentification/services/authentificationService.js';
 import { Types, type ClientSession } from 'mongoose';
 
 import { decimal, depuisDecimal, versDecimal, versObjectIds } from '../../../database/decimalMongo.js';
@@ -31,7 +32,7 @@ export interface LigneAchatSaisie {
 
 export interface AchatPublic {
   _id: string;
-  activite: Activite;
+  activite: Activite | null;
   fournisseur_id: string;
   date_achat: Date;
   site_id: string | null;
@@ -56,7 +57,7 @@ export interface AchatPublic {
 }
 
 export interface DonneesAchat {
-  activite?: Activite;
+  activite?: Activite | null;
   fournisseur_id?: string;
   date_achat?: Date;
   site_id?: string | null;
@@ -72,7 +73,7 @@ function formater(achat: DocumentAchat): AchatPublic {
   const montantRegle = depuisDecimal(achat.montant_regle) ?? '0';
   return {
     _id: String(achat._id),
-    activite: achat.activite,
+    activite: achat.activite ?? null,
     fournisseur_id: String(achat.fournisseur_id),
     date_achat: achat.date_achat,
     site_id: versChaine(achat.site_id),
@@ -124,8 +125,8 @@ function versLignes(lignes: readonly LigneAchatSaisie[]) {
 /** Achat visible : activité dans le périmètre, et site couvert s'il est affecté à un site. */
 function estVisible(contexte: ContexteSession, achat: Pick<DocumentAchat, 'activite' | 'site_id'>): boolean {
   return (
-    contexte.activites.includes(achat.activite) &&
-    (!achat.site_id || authentificationService.couvreSites(contexte, [String(achat.site_id)]))
+    couvreActivite(contexte, achat.activite) &&
+    couvreSiteOperation(contexte, achat.site_id ? String(achat.site_id) : null)
   );
 }
 
@@ -136,13 +137,14 @@ async function trouverVisible(contexte: ContexteSession, id: string): Promise<Do
 }
 
 /** Traduction d'estVisible en filtre de liste ; une activité demandée hors périmètre renvoie 403. */
-function filtreVisibilite(contexte: ContexteSession, activite?: Activite): Record<string, unknown> {
-  if (activite && !contexte.activites.includes(activite)) {
+function filtreVisibilite(contexte: ContexteSession, activite?: Activite | 'general'): Record<string, unknown> {
+  if (activite && !couvreActivite(contexte, activite === 'general' ? null : activite)) {
     throw erreurs.accesRefuse(`Votre périmètre n'inclut pas l'activité ${activite}.`);
   }
-  const filtre: Record<string, unknown> = { activite: activite ?? { $in: contexte.activites } };
+  const filtre: Record<string, unknown> = { activite: activite === 'general' ? null : activite ?? { $in: contexte.perimetre_general ? [...contexte.activites, null] : contexte.activites } };
   if (authentificationService.estLimiteAuxSites(contexte)) {
-    filtre.$or = [{ site_id: null }, { site_id: { $in: versObjectIds(contexte.site_ids) } }];
+    const sites = versObjectIds(contexte.site_ids);
+      filtre.site_id = { $in: contexte.perimetre_general ? [...sites, null] : sites };
   }
   return filtre;
 }
@@ -158,7 +160,10 @@ async function verifierSaisie(
   achat: Required<DonneesAchat>,
   { nouvelleUnite = true }: { nouvelleUnite?: boolean } = {},
 ): Promise<void> {
-  if (!contexte.activites.includes(achat.activite)) {
+  if (!achat.site_id && !couvreSiteOperation(contexte, null)) {
+    throw erreurs.accesRefuse('Votre périmètre ne couvre pas les opérations sans site.');
+  }
+  if (!couvreActivite(contexte, achat.activite)) {
     throw erreurs.accesRefuse(`Votre périmètre n'inclut pas l'activité ${achat.activite}.`);
   }
   if (achat.lignes.length === 0) {
@@ -215,7 +220,7 @@ function erreurAchatNonValide(statut: StatutOperation) {
 export const achatService = {
   async lister(
     contexte: ContexteSession,
-    filtres: { activite?: Activite; fournisseur_id?: string; statut?: StatutOperation; statut_reception?: StatutReception },
+    filtres: { activite?: Activite | 'general'; fournisseur_id?: string; statut?: StatutOperation; statut_reception?: StatutReception },
     pagination: ParametresPagination,
   ): Promise<PageResultats<AchatPublic>> {
     const filtre = filtreVisibilite(contexte, filtres.activite);
@@ -235,10 +240,10 @@ export const achatService = {
 
   async creer(
     contexte: ContexteSession,
-    donnees: Required<Pick<DonneesAchat, 'activite' | 'fournisseur_id' | 'date_achat' | 'lignes'>> & DonneesAchat,
+    donnees: Required<Pick<DonneesAchat, 'fournisseur_id' | 'date_achat' | 'lignes'>> & DonneesAchat,
   ): Promise<AchatPublic> {
     const achat: Required<DonneesAchat> = {
-      activite: donnees.activite,
+      activite: donnees.activite ?? null,
       fournisseur_id: donnees.fournisseur_id,
       date_achat: donnees.date_achat,
       site_id: donnees.site_id ?? null,
@@ -278,7 +283,7 @@ export const achatService = {
       });
     }
     const resultat: Required<DonneesAchat> = {
-      activite: donnees.activite ?? achat.activite,
+      activite: donnees.activite === undefined ? achat.activite ?? null : donnees.activite,
       fournisseur_id: donnees.fournisseur_id ?? String(achat.fournisseur_id),
       date_achat: donnees.date_achat ?? achat.date_achat,
       site_id: donnees.site_id !== undefined ? donnees.site_id : versChaine(achat.site_id),
@@ -321,7 +326,7 @@ export const achatService = {
     }
     const lignes = lignesSaisies(achat);
     await verifierSaisie(contexte, {
-      activite: achat.activite,
+      activite: achat.activite ?? null,
       fournisseur_id: String(achat.fournisseur_id),
       date_achat: achat.date_achat,
       site_id: versChaine(achat.site_id),
@@ -440,14 +445,14 @@ export const achatService = {
   async lireAchatPourReglement(
     contexte: ContexteSession,
     achatId: string,
-  ): Promise<{ statut: StatutOperation; activite: Activite; site_id: string | null }> {
+  ): Promise<{ statut: StatutOperation; activite: Activite | null; site_id: string | null }> {
     const achat = await AchatModel.findById(achatId, { statut: 1, activite: 1, site_id: 1 }).lean<
       Pick<DocumentAchat, 'statut' | 'activite' | 'site_id'>
     >();
     if (!achat || !estVisible(contexte, achat)) {
       throw erreurs.donneesInvalides('L’achat indiqué est introuvable.', { champ: 'achat_id' });
     }
-    return { statut: achat.statut, activite: achat.activite, site_id: versChaine(achat.site_id) };
+    return { statut: achat.statut, activite: achat.activite ?? null, site_id: versChaine(achat.site_id) };
   },
 
   async lireSolde(achatId: string): Promise<{ montant_total: string; montant_regle: string; solde_restant: string }> {

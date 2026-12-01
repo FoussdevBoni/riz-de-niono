@@ -338,6 +338,22 @@ describe('Annulations', () => {
   });
 });
 
+it('A3 protège les achats et règlements sans activité', async () => {
+  const fournisseur = attendu(await appel('POST', '/fournisseurs', jetonAdmin, { nom: `${prefixe} Fournisseur général` }), 201).corps;
+  const donnees = { fournisseur_id: fournisseur._id, date_achat: '2026-06-10', lignes: [ligneTransport] };
+  const achat = attendu(await appel('POST', '/achats', jetonAdmin, donnees), 201).corps;
+  assert.equal(achat.activite, null);
+  attendu(await appel('GET', `/achats/${achat._id}`, jetonTransformation), 404);
+  attendu(await appel('POST', '/achats', jetonTransformation, donnees), 403);
+  const achats = attendu(await appel('GET', `/achats?activite=general&fournisseur_id=${fournisseur._id}`, jetonAdmin), 200).corps.items;
+  assert.ok(achats.some((item: { _id: string }) => item._id === achat._id));
+  attendu(await appel('POST', `/achats/${achat._id}/validation`, jetonAdmin), 200);
+  const reglementId = await reglementValide(achat._id, '10000');
+  const reglement = attendu(await appel('GET', `/reglements-fournisseurs/${reglementId}`, jetonAdmin), 200).corps;
+  assert.equal(reglement.activite, null);
+  attendu(await appel('GET', `/reglements-fournisseurs/${reglementId}`, jetonTransformation), 404);
+});
+
 describe('Contrôles de saisie et périmètre', () => {
   it('contrôle les lignes et les rattachements selon l’activité', async () => {
     attendu(await creerAchat({ lignes: [] }), 422, 'donnees_invalides');

@@ -30,7 +30,7 @@ export interface EspaceActivite {
   sections: SectionMenu[];
 }
 
-const achatsEtDepenses: SectionMenu = {
+export const achatsEtDepenses: SectionMenu = {
   titre: 'Achats et dépenses',
   entrees: [
     { libelle: 'Achats', chemin: 'achats', module: 'achats' },

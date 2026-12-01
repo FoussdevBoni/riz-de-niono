@@ -95,7 +95,7 @@ import {
   UnitesTransformationPage,
 } from '../pages/transformation/UnitesTransformationPages';
 import { TableauDeBordTransformationPage } from '../pages/transformation/TableauDeBordTransformationPage';
-import { CHEMIN_TABLEAU_DE_BORD, espacesActivites, menuAdministration, type EntreeMenu } from './menusNavigation';
+import { achatsEtDepenses, CHEMIN_TABLEAU_DE_BORD, espacesActivites, menuAdministration, type EntreeMenu } from './menusNavigation';
 import { RouteAutorisee } from './RouteAutorisee';
 import { RouteConnectee } from './RouteConnectee';
 import { RoutePublique } from './RoutePublique';
@@ -218,7 +218,7 @@ const PAGES_PARTAGEES: Record<string, PagesModule> = {
  * Routes protégées d'une entrée de menu. Module livré : liste, nouveau et modifier (action saisie exigée),
  * fiche ; les autres sous-chemins mènent à la page introuvable. Module non livré : « en préparation ».
  */
-function routesEntree(prefixe: string, entree: EntreeMenu, activite?: Activite): RouteObject[] {
+function routesEntree(prefixe: string, entree: EntreeMenu, activite?: Activite | 'general'): RouteObject[] {
   const chemin = `${prefixe}/${entree.chemin}`;
   const pages = PAGES_ESPACES[chemin] ?? PAGES_PARTAGEES[entree.chemin];
   const garde = (Page: ComponentType, action?: CodeAction, edition = false) => (
@@ -299,6 +299,7 @@ const routeur = createBrowserRouter([
               { path: '/profil/modifier', element: <ProfilModifierPage /> },
               { path: '/profil/mot-de-passe', element: <ProfilMotDePassePage /> },
               ...routesEspaces,
+              ...achatsEtDepenses.entrees.flatMap((entree) => routesEntree('/general', entree, 'general')),
               ...routesAdministration,
               { path: '*', element: <PageIntrouvablePage /> },
             ],

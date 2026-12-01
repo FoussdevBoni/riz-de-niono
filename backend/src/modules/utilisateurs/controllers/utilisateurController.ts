@@ -27,6 +27,7 @@ function lireDonneesUtilisateur(corps: unknown): DonneesUtilisateur {
     mot_de_passe: lireMotDePasse(donnees, 'mot_de_passe'),
     role_id: lireObjectId(donnees, 'role_id'),
     activites: lireListeValeurs(donnees, 'activites', ACTIVITES),
+    perimetre_general: lireBooleen(donnees, 'perimetre_general'),
     site_ids: lireListeObjectIds(donnees, 'site_ids'),
     actif: lireBooleen(donnees, 'actif'),
   };
