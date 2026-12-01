@@ -11,7 +11,10 @@ export const avoirSchema = new Schema(
   {
     reference: { type: String, required: true },
     client_id: { type: Schema.Types.ObjectId, required: true, index: true },
-    origine: { type: { _id: false, type: { type: String, enum: ORIGINES_AVOIR }, id: Schema.Types.ObjectId }, required: true },
+    origine: {
+      type: new Schema({ type: { type: String, enum: ORIGINES_AVOIR, required: true }, id: Schema.Types.ObjectId }, { _id: false }),
+      required: true,
+    },
     motif: { type: String, default: null },
     date: { type: Date, required: true },
     montant_initial: { type: Schema.Types.Decimal128, required: true },

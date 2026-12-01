@@ -20,7 +20,7 @@ export const conditionnementSchema = new Schema(
     frais: { type: Schema.Types.Decimal128, default: () => '0' },
     commande_id: { type: Schema.Types.ObjectId, default: null },
     ligne_commande_id: { type: Schema.Types.ObjectId, default: null },
-    origine: { type: { _id: false, type: String, id: Schema.Types.ObjectId }, default: null },
+    origine: { type: new Schema({ type: String, id: Schema.Types.ObjectId }, { _id: false }), default: null },
     note: { type: String, default: null },
     statut: { type: String, enum: ['validee', 'annulee'], default: 'validee' },
     cle_idempotence: { type: String, default: null },
