@@ -1,7 +1,10 @@
 /**
- * Client HTTP commun. Il exécute le transport, joint le jeton de session et
- * convertit les erreurs au format du document 04. Seuls les services des modules l'utilisent :
+ * Client HTTP commun. Il exécute le transport, envoie le cookie de session HttpOnly et le jeton CSRF,
+ * et convertit les erreurs au format du document 04. Seuls les services des modules l'utilisent :
  * ils définissent les endpoints et construisent les requêtes.
+ *
+ * Sécurité (docs/v2/13-lot-0-fondations.md) : le jeton de session n'est jamais lisible par la page ;
+ * le jeton CSRF, renvoyé à la connexion et au rechargement (GET /auth/session), reste en mémoire.
  */
 
 /**
@@ -9,7 +12,9 @@
  * VITE_API_URL donne l'adresse de l'API (Render), par exemple https://riz-de-niono-api.onrender.com.
  */
 const URL_BASE_API = `${(import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')}/api/v1`;
-const CLE_JETON = 'riz-de-niono.jeton';
+/** Ancien emplacement du jeton (V1, localStorage) : effacé au démarrage. */
+const ANCIENNE_CLE_JETON = 'riz-de-niono.jeton';
+const METHODES_SURES = new Set(['GET', 'HEAD']);
 
 export type ValeurParametre = string | number | boolean | null | undefined;
 export type ParametresRequete = Record<string, ValeurParametre>;
@@ -44,13 +49,13 @@ interface OptionsRequete {
 }
 
 let surSessionInvalide: (() => void) | undefined;
+/** Jeton CSRF de la session ouverte ; null tant qu'aucune session n'est connue. */
+let jetonCsrf: string | null = null;
 
-function lireJeton(): string | null {
-  try {
-    return localStorage.getItem(CLE_JETON);
-  } catch {
-    return null;
-  }
+try {
+  localStorage.removeItem(ANCIENNE_CLE_JETON);
+} catch {
+  // Stockage indisponible : rien à effacer.
 }
 
 function construireUrl(chemin: string, parametres?: ParametresRequete): string {
@@ -64,8 +69,8 @@ function construireUrl(chemin: string, parametres?: ParametresRequete): string {
 
 async function executer<T>(methode: string, chemin: string, options: OptionsRequete = {}): Promise<T> {
   const entetes: Record<string, string> = { Accept: 'application/json', ...options.entetes };
-  const jeton = lireJeton();
-  if (jeton) entetes.Authorization = `Bearer ${jeton}`;
+  const sessionConnue = jetonCsrf !== null;
+  if (jetonCsrf && !METHODES_SURES.has(methode)) entetes['X-CSRF-Token'] = jetonCsrf;
   if (options.corps !== undefined) entetes['Content-Type'] = 'application/json';
   if (options.fichier) entetes['Content-Type'] = options.fichier.type || 'application/octet-stream';
 
@@ -74,6 +79,7 @@ async function executer<T>(methode: string, chemin: string, options: OptionsRequ
     reponse = await fetch(construireUrl(chemin, options.parametres), {
       method: methode,
       headers: entetes,
+      credentials: 'include',
       body: options.fichier ?? (options.corps === undefined ? undefined : JSON.stringify(options.corps)),
       signal: options.signal,
     });
@@ -87,10 +93,10 @@ async function executer<T>(methode: string, chemin: string, options: OptionsRequ
   const contenu: unknown = await reponse.json().catch(() => undefined);
   if (reponse.ok) return contenu as T;
 
-  // Une session existante refusée (expirée ou révoquée) : retour vers la connexion.
-  // Un 401 sans jeton (identifiants incorrects à la connexion) n'est pas une expiration.
-  if (reponse.status === 401 && jeton) {
-    clientHttp.effacerJeton();
+  // Une session connue refusée (expirée ou révoquée) : retour vers la connexion.
+  // Un 401 sans session connue (identifiants incorrects, rechargement sans session) n'est pas une expiration.
+  if (reponse.status === 401 && sessionConnue) {
+    clientHttp.oublierSession();
     surSessionInvalide?.();
   }
   const erreur = (contenu as { erreur?: { code?: string; message?: string; details?: Record<string, unknown> } })
@@ -114,21 +120,14 @@ export const clientHttp = {
   envoyerFichier: <T>(chemin: string, fichier: File) =>
     executer<T>('PUT', chemin, { fichier, entetes: { 'X-Nom-Fichier': encodeURIComponent(fichier.name) } }),
 
-  definirJeton(jeton: string): void {
-    try {
-      localStorage.setItem(CLE_JETON, jeton);
-    } catch {
-      // Stockage indisponible : la session ne survivra pas au rechargement.
-    }
+  /** Session ouverte ou relue : retient le jeton CSRF à joindre aux requêtes d'écriture. */
+  definirSession(csrf: string): void {
+    jetonCsrf = csrf;
   },
-  effacerJeton(): void {
-    try {
-      localStorage.removeItem(CLE_JETON);
-    } catch {
-      // Rien à effacer.
-    }
+  /** Session fermée ou refusée (le cookie est effacé par le serveur à la déconnexion). */
+  oublierSession(): void {
+    jetonCsrf = null;
   },
-  possedeJeton: (): boolean => lireJeton() !== null,
 
   /** Enregistre l'action à exécuter quand l'API répond 401 (retour à la connexion). */
   definirSurSessionInvalide(action: () => void): void {

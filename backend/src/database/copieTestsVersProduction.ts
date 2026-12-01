@@ -16,6 +16,7 @@ import { configuration } from '../config/configuration.js';
 // Enregistre tous les modèles (via les routes) pour recréer leurs index.
 import '../http/apiRouter.js';
 import { connecterMongo, deconnecterMongo } from './connexionMongo.js';
+import { verifierBaseInscriptible } from './gardeFouBases.js';
 
 const NON_COPIEES = new Set(['sessions', 'jetons_reinitialisation']);
 const TAILLE_LOT = 500;
@@ -24,6 +25,8 @@ async function copier(): Promise<void> {
   const source = configuration.mongodbBaseTests;
   const cible = configuration.mongodbBase;
   if (source === cible) throw new Error(`Base source et base cible identiques (${cible}).`);
+  // Hors production, la cible vidée ne peut être qu'une base V2 (garde-fou, docs/v2/09-migration.md).
+  if (configuration.environnement !== 'production') verifierBaseInscriptible(cible);
   const confirme = process.argv.includes('--confirmer');
 
   const connexionSource = await mongoose

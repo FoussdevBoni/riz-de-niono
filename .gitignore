@@ -13,3 +13,9 @@ dist/
 .firebase/
 .claude/
 captures-*/
+
+# Fichiers de verrouillage Office (documents ouverts)
+~$*
+
+# Sauvegardes MongoDB, quel que soit le dossier de lancement.
+sauvegardes/

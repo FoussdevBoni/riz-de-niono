@@ -57,7 +57,7 @@ function attendu(reponse: Reponse, statut: number, code?: string): Reponse {
 }
 
 async function connecter(email: string, motDePasse: string): Promise<{ jeton: string }> {
-  return { jeton: attendu(await appel('POST', '/auth/connexion', undefined, { email, mot_de_passe: motDePasse }), 200).corps.jeton };
+  return { jeton: attendu(await appel('POST', '/auth/connexion', undefined, { email, mot_de_passe: motDePasse, mode: 'jeton' }), 200).corps.jeton };
 }
 
 async function solde(produitId: string): Promise<number> {

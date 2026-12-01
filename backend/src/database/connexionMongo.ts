@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 import { configuration } from '../config/configuration.js';
+import { verifierConnexionAutorisee } from './gardeFouBases.js';
 
 /**
  * Ouvre la connexion au cluster MongoDB Atlas sur la base indiquée
@@ -8,6 +9,7 @@ import { configuration } from '../config/configuration.js';
  * et vérifie la présence d'un replica set, indispensable aux transactions (documents 02 et 03).
  */
 export async function connecterMongo(base: string = configuration.mongodbBase): Promise<void> {
+  verifierConnexionAutorisee(base);
   mongoose.set('strictQuery', true);
   await mongoose.connect(configuration.mongodbUri, {
     dbName: base,

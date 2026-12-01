@@ -63,7 +63,7 @@ async function appel(
 }
 
 async function connecter(email: string, motDePasse: string): Promise<string> {
-  const reponse = await appel('POST', '/auth/connexion', { corps: { email, mot_de_passe: motDePasse } });
+  const reponse = await appel('POST', '/auth/connexion', { corps: { email, mot_de_passe: motDePasse, mode: 'jeton' } });
   assert.equal(reponse.statut, 200, JSON.stringify(reponse.corps));
   return reponse.corps.jeton;
 }
@@ -133,7 +133,7 @@ after(async () => {
 describe('Authentification : connexion', () => {
   it('ouvre une session pour le compte administrateur et renvoie le profil sans condensat', async () => {
     const reponse = await appel('POST', '/auth/connexion', {
-      corps: { email: administrateur.email.toUpperCase(), mot_de_passe: administrateur.mot_de_passe },
+      corps: { email: administrateur.email.toUpperCase(), mot_de_passe: administrateur.mot_de_passe, mode: 'jeton' },
     });
     assert.equal(reponse.statut, 200);
     assert.equal(typeof reponse.corps.jeton, 'string');
@@ -389,7 +389,7 @@ describe('Utilisateurs et périmètre', () => {
     assert.equal(desactivation.corps.actif, false);
     erreur(await appel('GET', '/profil', { jeton }), 401, 'session_invalide');
     erreur(
-      await appel('POST', '/auth/connexion', { corps: { email, mot_de_passe: MOT_DE_PASSE_TEMPORAIRE } }),
+      await appel('POST', '/auth/connexion', { corps: { email, mot_de_passe: MOT_DE_PASSE_TEMPORAIRE, mode: 'jeton' } }),
       403,
       'compte_inactif',
     );
@@ -432,7 +432,7 @@ describe('Profil utilisateur', () => {
     assert.equal((await appel('GET', '/profil', { jeton: jetonCourant })).statut, 200);
     erreur(await appel('GET', '/profil', { jeton: autreJeton }), 401, 'session_invalide');
     erreur(
-      await appel('POST', '/auth/connexion', { corps: { email, mot_de_passe: MOT_DE_PASSE_TEMPORAIRE } }),
+      await appel('POST', '/auth/connexion', { corps: { email, mot_de_passe: MOT_DE_PASSE_TEMPORAIRE, mode: 'jeton' } }),
       401,
       'identifiants_invalides',
     );
@@ -513,7 +513,7 @@ describe('Réinitialisation du mot de passe', () => {
 
     erreur(await appel('GET', '/profil', { jeton: sessionOuverte }), 401, 'session_invalide');
     erreur(
-      await appel('POST', '/auth/connexion', { corps: { email, mot_de_passe: MOT_DE_PASSE_TEMPORAIRE } }),
+      await appel('POST', '/auth/connexion', { corps: { email, mot_de_passe: MOT_DE_PASSE_TEMPORAIRE, mode: 'jeton' } }),
       401,
       'identifiants_invalides',
     );

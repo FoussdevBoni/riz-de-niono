@@ -22,6 +22,7 @@ import {
 import { typeDepenseService } from '../modules/types-depenses/services/typeDepenseService.js';
 import { utilisateurService, type Activite } from '../modules/utilisateurs/services/utilisateurService.js';
 import { connecterMongo, deconnecterMongo } from './connexionMongo.js';
+import { verifierBaseDeTests } from './gardeFouBases.js';
 
 export interface CompteTest {
   email: string;
@@ -93,6 +94,8 @@ export async function initialiserComptesTests(): Promise<{ administrateur: Compt
   if (base !== configuration.mongodbBaseTests) {
     throw new Error(`Les comptes de tests ne sont créés que dans « ${configuration.mongodbBaseTests} » (base ouverte : ${base}).`);
   }
+  // Garde-fou : jamais sur une base protégée, sur la base de l'application ou hors base « _tests ».
+  verifierBaseDeTests(base);
   const administrateur = lireCompte('COMPTE_TEST_ADMIN');
   const limite = lireCompte('COMPTE_TEST_LIMITE');
 

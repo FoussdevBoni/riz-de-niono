@@ -12,6 +12,19 @@ function lireVariable(nom: string, valeurParDefaut?: string): string {
   return valeur;
 }
 
+function lireListe(nom: string, valeurParDefaut: string): string[] {
+  return (process.env[nom] ?? valeurParDefaut)
+    .split(',')
+    .map((element) => element.trim())
+    .filter(Boolean);
+}
+
+function lireChoix<T extends string>(nom: string, choix: readonly T[], valeurParDefaut: T): T {
+  const valeur = (process.env[nom] ?? valeurParDefaut).toLowerCase() as T;
+  if (!choix.includes(valeur)) throw new Error(`Valeur invalide pour ${nom} : ${choix.join(', ')} attendu.`);
+  return valeur;
+}
+
 export const configuration = {
   environnement: lireVariable('NODE_ENV', 'development'),
   port: Number(lireVariable('PORT', '3000')),
@@ -19,11 +32,41 @@ export const configuration = {
   mongodbUri: lireVariable('MONGODB_URI'),
   /** Base de l'application ; l'option --base-tests (npm run dev:tests) ouvre la base de tests. */
   mongodbBase: process.argv.includes('--base-tests')
-    ? lireVariable('MONGODB_BASE_TESTS', 'riz_de_niono_tests')
-    : lireVariable('MONGODB_BASE', 'riz_de_niono'),
+    ? lireVariable('MONGODB_BASE_TESTS', 'riz_de_niono_v2_tests')
+    : lireVariable('MONGODB_BASE', 'riz_de_niono_v2_dev'),
   /** Base réservée aux tests, sur le même cluster Atlas. */
-  mongodbBaseTests: lireVariable('MONGODB_BASE_TESTS', 'riz_de_niono_tests'),
+  mongodbBaseTests: lireVariable('MONGODB_BASE_TESTS', 'riz_de_niono_v2_tests'),
+  /**
+   * Bases de la V1 (production et tests) : hors production, la V2 refuse de s'y connecter
+   * (voir database/gardeFouBases.ts et docs/v2/09-migration.md).
+   */
+  basesProtegees: lireListe('BASES_PROTEGEES', 'riz_de_niono,riz_de_niono_tests'),
+  /**
+   * Liste fixe de bases éphémères (rdn_v2_eph_*), pour un utilisateur Atlas limité à des bases nommées
+   * (rôle readWrite par base). Vide : noms aléatoires (utilisateur avec droits plus larges).
+   */
+  basesEphemeres: lireListe('BASES_EPHEMERES', ''),
+  /** Levée volontaire et ponctuelle du garde-fou (« oui »), pour une opération décidée explicitement. */
+  autoriserBaseProtegee: process.env.AUTORISER_BASE_PROTEGEE === 'oui',
   prefixeApi: '/api/v1',
+  /**
+   * Cookie de session (docs/v2/13-lot-0-fondations.md). SameSite=Lax quand le frontend et l'API
+   * partagent le même site (gestion.domaine / api.domaine) ; None (avec Secure) tant que les domaines
+   * techniques diffèrent (web.app / onrender.com).
+   */
+  cookieSession: {
+    nom: lireVariable('COOKIE_NOM', 'rdn_session'),
+    sameSite: lireChoix('COOKIE_SAMESITE', ['lax', 'strict', 'none'] as const, 'lax'),
+    securise: (process.env.COOKIE_SECURISE ?? (process.env.NODE_ENV === 'production' ? 'oui' : 'non')) === 'oui',
+    /** Domaine du cookie, par exemple « .domaine.ml » ; vide : domaine de l'API uniquement. */
+    domaine: process.env.COOKIE_DOMAINE || undefined,
+  },
+  /** Limitation des tentatives : connexions échouées et demandes de réinitialisation, par adresse IP. */
+  limites: {
+    fenetreMinutes: Number(lireVariable('LIMITE_FENETRE_MINUTES', '15')),
+    connexionsEchouees: Number(lireVariable('LIMITE_CONNEXIONS_ECHOUEES', '10')),
+    reinitialisations: Number(lireVariable('LIMITE_REINITIALISATIONS', '10')),
+  },
   /** Durée de validité d'une session ouverte à la connexion. */
   sessionDureeHeures: Number(lireVariable('SESSION_DUREE_HEURES', '12')),
   /** Durée de validité d'un jeton de réinitialisation du mot de passe. */

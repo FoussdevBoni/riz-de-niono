@@ -65,7 +65,7 @@ function attendu(reponse: Reponse, statut: number, code?: string): Reponse {
 }
 
 async function connecter(email: string, motDePasse: string): Promise<{ jeton: string; id: string }> {
-  const reponse = attendu(await appel('POST', '/auth/connexion', undefined, { email, mot_de_passe: motDePasse }), 200);
+  const reponse = attendu(await appel('POST', '/auth/connexion', undefined, { email, mot_de_passe: motDePasse, mode: 'jeton' }), 200);
   return { jeton: reponse.corps.jeton, id: reponse.corps.profil._id };
 }
 
@@ -292,7 +292,7 @@ describe('Tableau de bord de production', () => {
     assert.equal(tableau.superficie_cultivee_ha, '15');
     assert.equal(tableau.superficie_recoltee_ha, '12');
     assert.deepEqual(tableau.recoltes, [
-      { produit_id: ref.paddy, unite_stock: 'kg', quantite: '42000', superficie_recoltee_ha: '12', rendement_kg_ha: '3500' },
+      { produit_id: ref.paddy, produit_nom: 'PADDY', unite_stock: 'kg', quantite: '42000', superficie_recoltee_ha: '12', rendement_kg_ha: '3500' },
     ]);
     assert.deepEqual(tableau.travaux, { realises: 3, planifies: 1 });
     assert.equal(tableau.depenses_enregistrees, '150000');
@@ -343,11 +343,11 @@ describe('Tableau de bord de transformation', () => {
       200,
     ).corps;
     assert.equal(novembre.operations_validees, 2);
-    assert.deepEqual(novembre.paddy_consomme, [{ produit_id: ref.paddy, unite_stock: 'kg', quantite: '1500' }]);
+    assert.deepEqual(novembre.paddy_consomme, [{ produit_id: ref.paddy, produit_nom: 'PADDY', unite_stock: 'kg', quantite: '1500' }]);
     const parProduit = (tableau: { produits_obtenus: { produit_id: string; quantite: string }[] }, id: string) =>
       tableau.produits_obtenus.find((p) => p.produit_id === id);
-    assert.deepEqual(parProduit(novembre, ref.riz), { produit_id: ref.riz, unite_stock: 'kg', quantite: '970', rendement_pct: '64.67' });
-    assert.deepEqual(parProduit(novembre, ref.son), { produit_id: ref.son, unite_stock: 'kg', quantite: '150', rendement_pct: '10' });
+    assert.deepEqual(parProduit(novembre, ref.riz), { produit_id: ref.riz, produit_nom: 'RIZ', unite_stock: 'kg', quantite: '970', rendement_pct: '64.67' });
+    assert.deepEqual(parProduit(novembre, ref.son), { produit_id: ref.son, produit_nom: 'SON', unite_stock: 'kg', quantite: '150', rendement_pct: '10' });
     assert.equal(novembre.depenses_directes, '40000');
 
     const total = attendu(await appel('GET', `/tableaux-de-bord/transformation?unite_transformation_id=${ref.unite}`, jetonTransfo), 200).corps;
@@ -381,7 +381,7 @@ describe('Tableau de bord commercial', () => {
     const tableau = attendu(await appel('GET', `/tableaux-de-bord/commercialisation?client_id=${ref.client}`, jetonAdmin), 200).corps;
     assert.deepEqual(tableau.ventes_validees, { nombre: 2, montant_total: '55000' });
     assert.deepEqual(tableau.quantites_vendues, [
-      { produit_id: ref.riz, unite_stock: 'kg', quantite: '120', quantite_retournee: '10', montant: '55000' },
+      { produit_id: ref.riz, produit_nom: 'RIZ', unite_stock: 'kg', quantite: '120', quantite_retournee: '10', montant: '55000' },
     ]);
     assert.deepEqual(tableau.commandes_livrees, { nombre: 1, montant_total: '45000' });
     assert.equal(tableau.encaissements, '30000');

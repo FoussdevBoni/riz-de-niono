@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { profilService } from '../../profil/services/profilService';
 import type { Profil } from '../../profil/types/profilTypes';
 import { ContexteSession, type EtatSession, type ValeurSession } from '../hooks/contexteSession';
 import { authentificationService } from '../services/authentificationService';
 
 /**
- * Tient la session de l'application : relit le profil au démarrage si un jeton existe,
+ * Tient la session de l'application : relit la session portée par le cookie au démarrage,
  * et repasse à l'état déconnecté (session expirée) dès que l'API refuse la session.
  */
 export function FournisseurSession({ children }: { children: ReactNode }) {
-  const [etat, setEtat] = useState<EtatSession>(authentificationService.possedeSession() ? 'chargement' : 'deconnecte');
+  const [etat, setEtat] = useState<EtatSession>('chargement');
   const [profil, setProfil] = useState<Profil | null>(null);
   const [sessionExpiree, setSessionExpiree] = useState(false);
 
@@ -20,14 +19,13 @@ export function FournisseurSession({ children }: { children: ReactNode }) {
       setEtat('deconnecte');
       setSessionExpiree(true);
     });
-    if (!authentificationService.possedeSession()) return;
     let actif = true;
-    profilService
-      .lire()
+    authentificationService
+      .restaurerSession()
       .then((lu) => {
         if (!actif) return;
         setProfil(lu);
-        setEtat('connecte');
+        setEtat(lu ? 'connecte' : 'deconnecte');
       })
       .catch(() => {
         if (actif) setEtat('deconnecte');

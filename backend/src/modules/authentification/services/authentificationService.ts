@@ -52,6 +52,14 @@ function hacherJeton(jeton: string): string {
   return createHash('sha256').update(jeton).digest('hex');
 }
 
+/**
+ * Jeton CSRF dérivé du jeton de session (docs/v2/13-lot-0-fondations.md) : rien de plus à stocker,
+ * et une page tierce, qui ne peut lire ni le cookie HttpOnly ni la réponse (CORS), ne peut pas le calculer.
+ */
+function deriverJetonCsrf(jetonSession: string): string {
+  return createHash('sha256').update(`csrf|${jetonSession}`).digest('base64url');
+}
+
 function genererJeton(): string {
   return randomBytes(32).toString('base64url');
 }
@@ -89,6 +97,12 @@ export const authentificationService = {
     return { jeton, expire_at, profil: await utilisateurService.lireProfil(utilisateur._id) };
   },
 
+  /** Profil de la session courante (rechargement de la page : la session vient du cookie). */
+  async lireProfilSession(contexte: ContexteSession): Promise<Profil> {
+    if (!contexte.utilisateur_id) throw erreurs.sessionInvalide();
+    return utilisateurService.lireProfil(contexte.utilisateur_id);
+  },
+
   async deconnecter(contexte: ContexteSession): Promise<void> {
     await SessionModel.deleteOne({ _id: contexte.session_id });
   },
@@ -116,6 +130,18 @@ export const authentificationService = {
       activites: perimetre.activites,
       site_ids: perimetre.site_ids,
     };
+  },
+
+  jetonCsrf(jetonSession: string): string {
+    return deriverJetonCsrf(jetonSession);
+  },
+
+  /** Comparaison à temps constant du jeton CSRF envoyé (en-tête X-CSRF-Token) avec celui de la session. */
+  jetonCsrfValide(jetonSession: string, jetonFourni: string | undefined): boolean {
+    if (!jetonFourni) return false;
+    const attendu = Buffer.from(deriverJetonCsrf(jetonSession));
+    const fourni = Buffer.from(jetonFourni);
+    return attendu.length === fourni.length && timingSafeEqual(attendu, fourni);
   },
 
   possedePermission(contexte: ContexteSession, module: CodeModule, action: CodeAction): boolean {

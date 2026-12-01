@@ -11,7 +11,9 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': environnement.API_PROXY ?? 'http://localhost:3000',
+      // changeOrigin: false conserve l'en-tête Host du navigateur : l'API reconnaît alors la même
+      // origine (contrôle d'origine et cookie de session, docs/v2/13-lot-0-fondations.md).
+      '/api': { target: environnement.API_PROXY ?? 'http://localhost:3000', changeOrigin: false },
     },
   },
 });
