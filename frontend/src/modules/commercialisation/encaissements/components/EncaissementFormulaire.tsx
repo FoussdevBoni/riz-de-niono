@@ -26,6 +26,8 @@ export function EncaissementFormulaire({
   ventes,
   libelleVente,
   venteInitiale,
+  commandeInitiale,
+  clients = [],
   peutValider,
   retour,
   onEnregistrer,
@@ -34,11 +36,16 @@ export function EncaissementFormulaire({
   ventes: Vente[];
   libelleVente: (vente: Vente) => string;
   venteInitiale?: string;
+  commandeInitiale?: string;
+  clients?: { valeur: string; libelle: string }[];
   peutValider: boolean;
   retour: string;
   onEnregistrer: (donnees: DonneesEncaissement, valider: boolean, vente: Vente | undefined) => Promise<void>;
 }) {
   const [venteId, setVenteId] = useChampBrouillon('venteId', encaissement?.vente_id ?? venteInitiale ?? '');
+  const [avance, setAvance] = useChampBrouillon('avance', !!commandeInitiale || !!encaissement && !encaissement.vente_id);
+  const [clientId, setClientId] = useChampBrouillon('clientId', encaissement?.client_id ?? '');
+  const commandeId = encaissement?.commande_id ?? commandeInitiale;
   const [date, setDate] = useChampBrouillon('date', dateVersSaisie(encaissement?.date_paiement) || new Date().toISOString().slice(0, 10));
   const [montant, setMontant] = useChampBrouillon('montant', decimalVersSaisie(encaissement?.montant));
   const [mode, setMode] = useChampBrouillon<string>('mode', encaissement?.mode ?? '');
@@ -54,7 +61,7 @@ export function EncaissementFormulaire({
     void executer(() =>
       onEnregistrer(
         {
-          ...(encaissement ? {} : { vente_id: venteId }),
+          ...(encaissement ? {} : commandeId ? { commande_id: commandeId } : avance ? { client_id: clientId } : { vente_id: venteId }),
           date_paiement: date,
           montant: decimalSaisi(montant) ?? '',
           mode: mode as ModePaiement,
@@ -75,11 +82,17 @@ export function EncaissementFormulaire({
   }
 
   const generale = erreurGenerale(CHAMPS);
-  const complet = Boolean(venteId && date && montant.trim() && mode);
+  const complet = Boolean((encaissement || commandeId || (avance ? clientId : venteId)) && date && montant.trim() && mode);
   return (
     <form className="formulaire formulaire--carte" onSubmit={soumettre} noValidate>
       {generale && <Alerte ton="erreur">{generale}</Alerte>}
-      <ChampSelection
+      {!encaissement && !commandeId && <label className="champ-cases__option">
+        <input type="checkbox" checked={avance} onChange={(event) => setAvance(event.target.checked)} /> Avance du client
+      </label>}
+      {commandeId && <p>Avance sur la commande. Elle sera affectée lors de la livraison.</p>}
+      {avance && !commandeId && !encaissement && <ChampSelection libelle="Client" value={clientId}
+        options={clients} onChange={(event) => setClientId(event.target.value)} />}
+      {!avance && !commandeId && <ChampSelection
         libelle="Vente encaissée"
         required
         disabled={Boolean(encaissement)}
@@ -88,8 +101,8 @@ export function EncaissementFormulaire({
         onChange={(evenement) => setVenteId(evenement.target.value)}
         erreur={erreurChamp('vente_id')}
         aide={encaissement ? 'Un encaissement reste rattaché à sa vente.' : ventes.length === 0 ? 'Aucune vente validée avec un solde dû.' : 'Ventes validées ayant un solde dû.'}
-      />
-      {vente && (
+      />}
+      {!avance && vente && (
         <Alerte ton="information">
           Total {formaterMontant(vente.montant_total)} · encaissé {formaterMontant(vente.montant_encaisse)} · retours {formaterMontant(vente.montant_retours)} ·{' '}
           <strong>solde dû {formaterMontant(vente.solde)}</strong>

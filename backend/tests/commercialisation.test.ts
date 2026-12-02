@@ -36,8 +36,7 @@ let jetonProduction: string;
 let jetonTransfo: string;
 const ref: Record<string, string> = {};
 
-async function appel(methode: string, chemin: string, jeton?: string, corps?: unknown): Promise<Reponse> {
-  const entetes: Record<string, string> = {};
+async function appel(methode: string, chemin: string, jeton?: string, corps?: unknown, entetes: Record<string, string> = {}): Promise<Reponse> {
   if (jeton) entetes.Authorization = `Bearer ${jeton}`;
   if (corps !== undefined) entetes['Content-Type'] = 'application/json';
   const reponse = await fetch(urlApi + chemin, { method: methode, headers: entetes, body: corps === undefined ? undefined : JSON.stringify(corps) });
@@ -124,12 +123,19 @@ after(async () => {
   const produits = await idsDe('produits', { code: motif });
   const documents = [
     ...clients, ...ventes, ...commandes, ...unites, ...fournisseurs, ...achats,
-    ...(await idsDe('encaissements', { vente_id: { $in: ventes } })),
+    ...(await idsDe('encaissements', { client_id: { $in: clients } })),
+    ...(await idsDe('livraisons', { commande_id: { $in: commandes } })),
+    ...(await idsDe('avoirs', { client_id: { $in: clients } })),
     ...(await idsDe('retours_clients', { vente_id: { $in: ventes } })),
     ...(await idsDe('operations_transformation', { unite_transformation_id: { $in: unites } })),
     ...(await idsDe('mouvements_stock', { produit_id: { $in: produits } })),
   ];
-  await base.collection('encaissements').deleteMany({ vente_id: { $in: ventes } });
+  await base.collection('encaissements').deleteMany({ $or: [{ vente_id: { $in: ventes } }, { client_id: { $in: clients } }] });
+  await base.collection('livraisons').deleteMany({ commande_id: { $in: commandes } });
+  await base.collection('reservations').deleteMany({ commande_id: { $in: commandes } });
+  await base.collection('avoirs').deleteMany({ client_id: { $in: clients } });
+  await base.collection('formats_produits').deleteMany({ produit_id: { $in: produits } });
+  await base.collection('stocks_initiaux').deleteMany({ 'lignes.produit_id': { $in: produits } });
   await base.collection('retours_clients').deleteMany({ vente_id: { $in: ventes } });
   await base.collection('ventes').deleteMany({ _id: { $in: ventes } });
   await base.collection('commandes_clients').deleteMany({ _id: { $in: commandes } });
@@ -150,6 +156,40 @@ after(async () => {
   await base.collection('utilisateurs').deleteMany({ _id: { $in: utilisateurs } });
   await base.collection('roles').deleteMany({ _id: { $in: roles } });
   await deconnecterMongo();
+});
+
+it('V2 livre partiellement, affecte une avance et utilise un avoir en conservant un seul paiement', async () => {
+  const client = attendu(await appel('POST', '/clients', jetonCommercial, { nom: `${prefixe} Client V2` }), 201).corps._id;
+  const produitId = attendu(await appel('POST', '/produits', jetonAdmin, {
+    code: `${prefixe}-LIV`, nom: 'Riz livraison V2', categorie_id: ref.categorie,
+    unite_stock: 'kg', activites: ['commercialisation'], stockable: true,
+  }), 201).corps._id;
+  attendu(await appel('POST', '/stock/initial', jetonAdmin, {
+    lignes: [{ produit_id: produitId, quantite: '20', cout_unitaire: '200' }],
+  }), 201);
+  const commande = attendu(await creerCommande([{ produit_id: produitId, quantite: '10', prix_unitaire: '450' }], client), 201).corps;
+  const ligne_id = commande.lignes[0].ligne_id;
+  const base = `/commandes-clients/${commande._id}`;
+  const avance = attendu(await appel('POST', '/encaissements', jetonCommercial, {
+    commande_id: commande._id, date_paiement: '2026-11-11', montant: '1000', mode: 'especes',
+  }), 201).corps;
+  attendu(await appel('POST', `/encaissements/${avance._id}/validation`, jetonCommercial), 200);
+  const entetes = { 'Idempotency-Key': 'livraison-v2-1' };
+  const livrer = (quantite: string) => appel('POST', `${base}/livraisons`, jetonCommercial, { lignes: [{ ligne_id, quantite }] }, { ...entetes });
+  const partielle = attendu(await livrer('6'), 200).corps;
+  assert.equal(partielle.commande.statut, 'partiellement_livree');
+  assert.equal(partielle.commande.lignes[0].quantite_restante, '4');
+  assert.equal(partielle.vente.montant_encaisse, '1000');
+  assert.equal(attendu(await livrer('6'), 200).corps.livraison_id, partielle.livraison_id);
+  attendu(await livrer('1'), 409, 'cle_idempotence_reutilisee');
+  const avoir = attendu(await appel('POST', '/avoirs', jetonAdmin, { client_id: client, montant: '200', motif: 'Geste commercial' }), 201).corps;
+  const utilise = attendu(await appel('POST', `/avoirs/${avoir._id}/utilisations`, jetonAdmin,
+    { vente_id: partielle.vente._id, montant: '200' }), 200).corps;
+  assert.equal(utilise.solde, '0');
+  assert.equal(attendu(await appel('GET', `/encaissements?commande_id=${commande._id}`, jetonCommercial), 200).corps.total, 1);
+  const reliquat = attendu(await appel('POST', `${base}/reliquat/annulation`, jetonCommercial, { motif: 'Reliquat annulé' }), 200).corps;
+  assert.equal(reliquat.statut, 'soldee');
+  assert.equal(reliquat.livraisons.length, 1);
 });
 
 describe('Clients', () => {
@@ -204,7 +244,9 @@ describe('Parcours transformation → commande livrée → vente → paiement �
     assert.equal(modification.corps.montant_total, '147000');
 
     assert.equal(attendu(await appel('POST', `/commandes-clients/${commande._id}/expedition`, jetonCommercial), 200).corps.statut, 'en_expedition');
-    attendu(await appel('PATCH', `/commandes-clients/${commande._id}`, jetonCommercial, { date_commande: '2026-11-11' }), 409, 'operation_non_modifiable');
+    const apresEdition = attendu(await appel('PATCH', `/commandes-clients/${commande._id}`, jetonCommercial, { date_commande: '2026-11-11' }), 200).corps;
+    assert.equal(apresEdition.statut, 'en_expedition');
+    assert.equal(apresEdition.lignes[0].quantite_reservee, '300');
 
     const livraison = attendu(await appel('POST', `/commandes-clients/${commande._id}/livraison`, jetonCommercial), 200);
     const vente = livraison.corps.vente;
@@ -226,8 +268,8 @@ describe('Parcours transformation → commande livrée → vente → paiement �
     const repetition = attendu(await appel('POST', `/commandes-clients/${commande._id}/livraison`, jetonCommercial), 200);
     assert.equal(repetition.corps.vente._id, vente._id);
     assert.equal(await solde(ref.riz), 350);
-    const mouvements = attendu(await appel('GET', `/mouvements-stock?produit_id=${ref.riz}&origine_type=vente&taille_page=100`, jetonAdmin), 200);
-    assert.equal(mouvements.corps.items.filter((m: { origine_id: string }) => m.origine_id === vente._id).length, 1);
+    const mouvements = attendu(await appel('GET', `/mouvements-stock?produit_id=${ref.riz}&origine_type=livraison&taille_page=100`, jetonAdmin), 200);
+    assert.equal(mouvements.corps.items.filter((m: { origine_id: string }) => m.origine_id === livraison.corps.livraison_id).length, 1);
     attendu(await appel('POST', `/commandes-clients/${commande._id}/annulation`, jetonCommercial), 409, 'commande_livree');
     attendu(await appel('POST', `/ventes/${vente._id}/annulation`, jetonCommercial, { motif: 'X' }), 409, 'vente_de_commande');
     ref.vente = vente._id;
@@ -298,10 +340,11 @@ describe('Stock insuffisant et livraison simultanée', () => {
     assert.equal(refus.corps.erreur.details.produit_id, ref.riz);
     assert.equal(attendu(await appel('GET', `/commandes-clients/${commande}`, jetonCommercial), 200).corps.statut, 'en_cours');
     assert.equal(attendu(await appel('GET', `/ventes?commande_id=${commande}`, jetonCommercial), 200).corps.total, 0);
-    assert.equal(await solde(ref.riz), 350);
+    assert.equal(await solde(ref.riz), 0);
 
     const annulee = attendu(await appel('POST', `/commandes-clients/${commande}/annulation`, jetonCommercial), 200);
     assert.equal(annulee.corps.statut, 'annulee');
+    assert.equal(await solde(ref.riz), 350);
     attendu(await appel('POST', `/commandes-clients/${commande}/livraison`, jetonCommercial), 409, 'transition_invalide');
   });
 

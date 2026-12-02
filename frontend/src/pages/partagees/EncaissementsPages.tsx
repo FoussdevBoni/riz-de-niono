@@ -145,7 +145,7 @@ export function EncaissementsPage() {
                               <PastilleStatut {...STATUTS_PRODUCTION[encaissement.statut]} />
                             </td>
                             <td>
-                              <button type="button" className="bouton bouton--fantome-sombre bouton--petit" onClick={() => definir('vente_id', encaissement.vente_id)}>
+                              <button type="button" className="bouton bouton--fantome-sombre bouton--petit" disabled={!encaissement.vente_id} onClick={() => definir('vente_id', encaissement.vente_id ?? '')}>
                                 Voir ses encaissements
                               </button>
                             </td>
@@ -202,6 +202,8 @@ export function EncaissementNouveauPage() {
   const libelleVente = useLibelleVente();
   const enregistrer = useEnregistrement();
   const venteInitiale = parametres.get('vente_id') ?? undefined;
+  const commandeInitiale = parametres.get('commande_id') ?? undefined;
+  const clients = optionsClients(useClientsReference(profil));
   const venteChoisie = ventes.find((vente) => vente._id === venteInitiale);
   return (
     <section className="page-etroite">
@@ -210,8 +212,10 @@ export function EncaissementNouveauPage() {
         ventes={ventes}
         libelleVente={libelleVente}
         venteInitiale={venteInitiale}
+        commandeInitiale={commandeInitiale}
+        clients={clients}
         peutValider={possedePermission(profil, 'encaissements', 'validation')}
-        retour={venteChoisie ? `/${espaceVente(profil, venteChoisie.activite)}/ventes/${venteChoisie._id}` : BASE}
+        retour={commandeInitiale ? `/commercialisation/commandes-clients/${commandeInitiale}` : venteChoisie ? `/${espaceVente(profil, venteChoisie.activite)}/ventes/${venteChoisie._id}` : BASE}
         onEnregistrer={enregistrer}
       />
     </section>
@@ -224,7 +228,7 @@ export function EncaissementModifierPage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
   const requete = useRequete((signal) => encaissementService.consulter(id, signal), [id]);
-  const vente = useRequete((signal) => (requete.donnees ? venteService.consulter(requete.donnees.vente_id, signal) : Promise.resolve(null)), [requete.donnees?.vente_id]).donnees;
+  const vente = useRequete((signal) => (requete.donnees?.vente_id ? venteService.consulter(requete.donnees.vente_id, signal) : Promise.resolve(null)), [requete.donnees?.vente_id]).donnees;
   const libelleVente = useLibelleVente();
   const enregistrer = useEnregistrement(id);
   return (
@@ -266,12 +270,12 @@ export function EncaissementPage() {
   const [action, setAction] = useState<Action | null>(actionListe);
   const requete = useRequete((signal) => encaissementService.consulter(id, signal), [id]);
   const encaissement = requete.donnees;
-  const vente = useRequete((signal) => (encaissement ? venteService.consulter(encaissement.vente_id, signal) : Promise.resolve(null)), [encaissement?.vente_id, encaissement?.updated_at]).donnees;
+  const vente = useRequete((signal) => (encaissement?.vente_id ? venteService.consulter(encaissement.vente_id, signal) : Promise.resolve(null)), [encaissement?.vente_id, encaissement?.updated_at]).donnees;
   const peutValider = possedePermission(profil, 'encaissements', 'validation');
   return (
     <section>
       <EnTetePage
-        retour={{ to: encaissement ? `${BASE}?vente_id=${encaissement.vente_id}` : BASE, libelle: 'Encaissements de cette vente' }}
+        retour={{ to: encaissement?.vente_id ? `${BASE}?vente_id=${encaissement.vente_id}` : BASE, libelle: 'Retour aux encaissements' }}
         titre={encaissement ? `Encaissement de ${formaterMontant(encaissement.montant)}` : 'Encaissement'}
         sousTitre={encaissement ? `${formaterDate(encaissement.date_paiement)} · ${LIBELLES_MODES[encaissement.mode]}` : undefined}
         actions={
@@ -300,12 +304,14 @@ export function EncaissementPage() {
       <BlocRequete {...requete} cartes={4} libelleChargement="Chargement de l’encaissement…">
         {(fiche) => (
           <>
-            <SituationVenteCartes situation={fiche.vente} precisionTotal="Vente encaissée" />
+            {fiche.vente && <SituationVenteCartes situation={fiche.vente} precisionTotal="Vente encaissée" />}
             <div className="page-etroite">
               <FicheDonnees
                 lignes={[
                   ['Statut', <PastilleStatut key="statut" {...STATUTS_PRODUCTION[fiche.statut]} />],
-                  ['Vente', vente ? <Link key="vente" to={`/${espaceVente(profil, vente.activite)}/ventes/${vente._id}`}>Ouvrir la fiche de la vente</Link> : 'Vente indisponible'],
+                  ['Vente', vente ? <Link key="vente" to={`/${espaceVente(profil, vente.activite)}/ventes/${vente._id}`}>Ouvrir la fiche de la vente</Link> : null],
+                  ['Commande', fiche.commande_id ? <Link key="commande" to={`/commercialisation/commandes-clients/${fiche.commande_id}`}>Voir la commande</Link> : null],
+                  ['Argent disponible', formaterMontant(fiche.montant_non_affecte)],
                   ['Montant', formaterMontant(fiche.montant)],
                   ['Date du paiement', formaterDate(fiche.date_paiement)],
                   ['Mode', LIBELLES_MODES[fiche.mode]],
@@ -344,7 +350,7 @@ export function EncaissementPage() {
         >
           <p>
             {action === 'valider'
-              ? `${formaterMontant(encaissement.montant)} seront déduits du solde dû (${formaterMontant(encaissement.vente.solde)}).`
+              ? encaissement.vente ? `${formaterMontant(encaissement.montant)} seront déduits du solde dû (${formaterMontant(encaissement.vente.solde)}).` : 'Le montant reçu sera enregistré comme avance.'
               : encaissement.statut === 'validee'
                 ? 'L’encaissement reste dans l’historique ; son montant est retiré de l’encaissé de la vente.'
                 : 'Le brouillon sera annulé et restera dans l’historique.'}

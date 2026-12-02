@@ -1,12 +1,18 @@
 import type { LigneVenteSaisie } from '../../../ventes/types/venteTypes';
 
-export type StatutCommande = 'en_cours' | 'en_expedition' | 'livree' | 'annulee';
+export type StatutCommande = 'en_cours' | 'en_expedition' | 'partiellement_livree' | 'livree' | 'soldee' | 'annulee';
 
 export interface LigneCommande {
   ligne_id: string;
   produit_id: string;
   produit_nom?: string | null;
   quantite: string;
+  format_id: string | null;
+  quantite_livree: string;
+  quantite_restante: string;
+  quantite_reservee: string;
+  quantite_a_preparer: string;
+  quantite_a_obtenir: string;
   prix_unitaire: string;
   montant: string;
 }
@@ -28,6 +34,12 @@ export interface CommandeClient {
   annulee_par_id: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface FicheCommandeClient extends CommandeClient {
+  livraisons: { _id: string; reference: string; date_livraison: string; montant: string; vente_id: string; statut: string }[];
+  paiements: { recu: string; non_affecte: string };
+  reste_a_payer: string;
 }
 
 export interface DonneesCommandeClient {

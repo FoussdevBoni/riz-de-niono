@@ -77,6 +77,8 @@ import { ProfilMotDePassePage } from '../pages/profil/ProfilMotDePassePage';
 import { ProfilPage } from '../pages/profil/ProfilPage';
 import { AccesRefusePage } from '../pages/systeme/AccesRefusePage';
 import { AccueilEspacePage } from '../pages/systeme/AccueilEspacePage';
+import { ConditionnementsPage, StocksInitiauxPage } from '../pages/partagees/OperationsStockPages';
+import { AvoirPage, AvoirsPage } from '../pages/commercialisation/AvoirsPages';
 import { DevisFichePage, DevisListePage, DevisNouveauPage } from '../pages/commercialisation/DevisPages';
 import { MediasSitePage, MessagesSitePage, ProduitSitePage, SiteGestionPage } from '../pages/partagees/SiteGestionPages';
 import { NotificationsPage } from '../pages/systeme/NotificationsPage';
@@ -124,6 +126,7 @@ const PAGES_ESPACES: Record<string, PagesModule> = {
   },
   '/administration/roles': { liste: RolesPage, nouveau: RoleNouveauPage, fiche: RolePage, modifier: RoleModifierPage, actionEcriture: 'administration' },
   '/administration/journal-operations': { liste: JournalOperationsPage, fiche: JournalOperationPage },
+  '/commercialisation/avoirs': { liste: AvoirsPage, fiche: AvoirPage },
   '/commercialisation/devis': { liste: DevisListePage, fiche: DevisFichePage, nouveau: DevisNouveauPage },
   '/administration/site-web': { liste: SiteGestionPage },
   '/administration/messages-site': { liste: MessagesSitePage },
@@ -198,6 +201,8 @@ const PAGES_PARTAGEES: Record<string, PagesModule> = {
     modifier: CategorieProduitModifierPage,
   },
   fournisseurs: { liste: FournisseursPage, nouveau: FournisseurNouveauPage, fiche: FournisseurPage, modifier: FournisseurModifierPage },
+  conditionnements: { liste: ConditionnementsPage },
+  'stocks-initiaux': { liste: StocksInitiauxPage },
   achats: { liste: AchatsPage, nouveau: AchatNouveauPage, fiche: AchatPage, modifier: AchatModifierPage },
   'reglements-fournisseurs': {
     liste: ReglementsFournisseursPage,

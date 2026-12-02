@@ -47,11 +47,14 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 
 - Dépenses : paiements successifs et annulation tracée depuis la fiche. La dépense et ses règlements sont distincts. Les anciens dossiers sans paiement saisi restent « Non renseigné ». Le test V2 vérifie le cumul, le dépassement, la reprise et la contre-écriture.
 
+- Commandes : réservation du stock depuis la fiche, livraison totale ou partielle, historique des livraisons, annulation d’une livraison ou du reliquat. L’avance est saisissable depuis la commande ou le client et affectée à la livraison. Un test V2 vérifie réservation, avance, livraison partielle idempotente et avoir sans double comptage.
+- Avoirs clients : liste, création, utilisation, remboursement et annulation depuis la gestion. Stocks initiaux et conditionnements : saisie et historique accessibles dans les rubriques Stock existantes.
+
 ## Reste à faire
 
 - Achats : annulation contrôlée des retours, utilisation des avoirs fournisseurs sur d’autres achats, création rapide du fournisseur et dates prévues.
 - Modèles de rôles modifiables pour les fonctions métier.
-- Tests d'intégration des nouveaux parcours et non-régression complète. La suite commercialisation échoue dès l'ancienne attente de refus de modification après expédition, alors que la V2 autorise la modification avant livraison. Plusieurs assertions suivantes dépendent de la vente que ce test aurait dû créer. Reprendre cette suite avec des scénarios indépendants pour les réservations, les livraisons, les paiements et les avoirs.
+- Tests d'intégration des nouveaux parcours et non-régression complète. Les scénarios de commercialisation ont été alignés sur les réservations et la modification avant livraison. Vérification globale en cours.
 - Rejouer les suites Achats et Inventaires/Dépenses après les corrections du test de visibilité des achats sans site et de l'ordre de validation des dépenses de production. Les tests ciblés ajoutés après la première exécution ont réussi.
 - Dépenses : paiement en saisie unique et consolidation des flux dans les rapports. Opérations agricoles sans campagne + rattachement, transformation enrichie (plusieurs sorties, mise en sacs, frais), valorisation des récoltes et régularisations, rapports.
 - Transverses : notifications, recherche globale, documents PDF, journal lisible, modèles de droits.

@@ -5,7 +5,10 @@ import type { SituationVente } from '../../../ventes/types/venteTypes';
 /** Encaissement renvoyé par /encaissements (document 04) ; il suit l'activité de sa vente. */
 export interface Encaissement {
   _id: string;
-  vente_id: string;
+  vente_id: string | null;
+  commande_id: string | null;
+  client_id: string | null;
+  montant_non_affecte: string;
   activite: string;
   date_paiement: string;
   montant: string;
@@ -22,11 +25,13 @@ export interface Encaissement {
 }
 
 export interface FicheEncaissement extends Encaissement {
-  vente: SituationVente;
+  vente: SituationVente | null;
 }
 
 export interface DonneesEncaissement {
   vente_id?: string;
+  commande_id?: string;
+  client_id?: string;
   date_paiement?: string;
   montant?: string;
   mode?: ModePaiement;

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Types, type ClientSession } from 'mongoose';
 
 import { prochaineReference } from '../../../../database/compteurs.js';
@@ -348,43 +349,52 @@ export const commandeClientService = {
     id: string,
     demande: { lignes?: { ligne_id: string; quantite: string }[]; date_livraison?: Date; cle_idempotence?: string | null } = {},
   ): Promise<{ commande: FicheCommandeClient; vente: VentePublique; livraison_id: string }> {
-    const commande = await trouver(id);
-    if (!OUVERTES.includes(commande.statut)) {
-      if (commande.statut === 'livree' && !demande.lignes) {
-        const derniere = await LivraisonModel.findOne({ commande_id: id, statut: 'validee' }).sort({ created_at: -1 }).lean<DocumentLivraison>();
-        if (derniere) return { commande: await commandeClientService.consulter(id), vente: await venteService.consulter(contexte, String(derniere.vente_id)), livraison_id: String(derniere._id) };
-      }
-      throw erreurTransition(commande.statut, 'livrée');
-    }
-    const parLigne = new Map(commande.lignes.map((ligne) => [String(ligne.ligne_id), ligne]));
-    const demandees = demande.lignes ?? commande.lignes.map((ligne) => ({ ligne_id: String(ligne.ligne_id), quantite: restante(ligne) }));
-    const aLivrer = demandees.filter((ligne) => decimal.comparer(ligne.quantite, ZERO) > 0);
-    if (aLivrer.length === 0) throw erreurs.donneesInvalides('Indiquer au moins une quantité à livrer.', { champ: 'lignes' });
-    for (const [index, ligne] of aLivrer.entries()) {
-      const origine = parLigne.get(ligne.ligne_id);
-      if (!origine) throw erreurs.donneesInvalides('Ligne de commande inconnue.', { champ: `lignes[${index}].ligne_id` });
-      if (decimal.comparer(ligne.quantite, restante(origine)) > 0) {
-        throw erreurs.conflit('quantite_livree_depassee', `La quantité livrée dépasse le reste à livrer (${restante(origine)}).`, { champ: `lignes[${index}].quantite` });
-      }
-    }
-
+    const cle = demande.cle_idempotence
+      ? createHash('sha256').update(id + ':' + demande.cle_idempotence).digest('hex')
+      : null;
     const resultat = await executerTransaction(async (session) => {
-      if (demande.cle_idempotence) {
-        const existante = await LivraisonModel.findOne({ cle_idempotence: demande.cle_idempotence }, null, { session }).lean<DocumentLivraison>();
-        if (existante) return { livraisonId: String(existante._id), venteId: String(existante.vente_id) };
+      if (cle) {
+        const existante = await LivraisonModel.findOne({
+          commande_id: id, cle_idempotence: { $in: [cle, demande.cle_idempotence] },
+        }, null, { session }).lean<DocumentLivraison>();
+        if (existante) {
+          if (demande.lignes && (
+            demande.lignes.length !== existante.lignes.length ||
+            !demande.lignes.every((ligne) => existante.lignes.some((existante) =>
+              String(existante.ligne_commande_id) === ligne.ligne_id && decimal.comparer(d(existante.quantite), ligne.quantite) === 0,
+            ))
+          )) throw erreurs.conflit('cle_idempotence_reutilisee', 'Cette clé correspond à une autre livraison.');
+          return { livraisonId: String(existante._id), venteId: String(existante.vente_id) };
+        }
       }
+      const commande = await trouver(id, session);
+      if (!OUVERTES.includes(commande.statut)) {
+        if (commande.statut === 'livree' && !demande.lignes) {
+          const derniere = await LivraisonModel.findOne({ commande_id: id, statut: 'validee' }, null, { session })
+            .sort({ created_at: -1 }).lean<DocumentLivraison>();
+          if (derniere) return { livraisonId: String(derniere._id), venteId: String(derniere.vente_id) };
+        }
+        throw erreurTransition(commande.statut, 'livrée');
+      }
+      const parLigne = new Map(commande.lignes.map((ligne) => [String(ligne.ligne_id), ligne]));
+      const demandees = demande.lignes ?? commande.lignes.map((ligne) => ({ ligne_id: String(ligne.ligne_id), quantite: restante(ligne) }));
+      const aLivrer = demandees.filter((ligne) => decimal.comparer(ligne.quantite, ZERO) > 0);
+      if (!aLivrer.length || new Set(aLivrer.map((ligne) => ligne.ligne_id)).size !== aLivrer.length) {
+        throw erreurs.donneesInvalides('Indiquer les quantités à livrer sans répéter une ligne.', { champ: 'lignes' });
+      }
+      for (const [index, ligne] of aLivrer.entries()) {
+        const origine = parLigne.get(ligne.ligne_id);
+        if (!origine) throw erreurs.donneesInvalides('Ligne de commande inconnue.', { champ: `lignes[${index}].ligne_id` });
+        if (decimal.comparer(ligne.quantite, restante(origine)) > 0) {
+          throw erreurs.conflit('quantite_livree_depassee', `La quantité livrée dépasse le reste à livrer (${restante(origine)}).`, { champ: `lignes[${index}].quantite` });
+        }
+      }
+
       const livraisonId = new Types.ObjectId();
       const lignesLivraison = [];
       const sorties = [];
       for (const ligne of aLivrer) {
         const origine = parLigne.get(ligne.ligne_id)!;
-        // Lecture dans la transaction (instantané) puis écriture : deux livraisons concurrentes de la même
-        // commande entrent en conflit d'écriture et la seconde est rejouée sur l'état à jour.
-        const actuelle = await trouver(id, session);
-        const ligneActuelle = actuelle.lignes.find((l) => String(l.ligne_id) === ligne.ligne_id)!;
-        if (!OUVERTES.includes(actuelle.statut) || decimal.comparer(ligne.quantite, restante(ligneActuelle)) > 0) {
-          throw erreurs.conflit('quantite_livree_depassee', 'La commande vient d’être livrée par une autre opération : relire la fiche.');
-        }
         await CommandeClientModel.updateOne(
           { _id: id, 'lignes.ligne_id': origine.ligne_id },
           { $inc: { 'lignes.$.quantite_livree': versDecimal(ligne.quantite) }, $set: { updated_at: new Date() } },
@@ -447,7 +457,7 @@ export const commandeClientService = {
             lignes: lignesLivraison,
             montant: versDecimal(montant),
             vente_id: venteId,
-            cle_idempotence: demande.cle_idempotence ?? null,
+            cle_idempotence: cle,
             validated_by_id: contexte.utilisateur_id,
           },
         ],

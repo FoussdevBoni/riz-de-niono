@@ -43,6 +43,8 @@ const stock: SectionMenu = {
   titre: 'Stock',
   entrees: [
     { libelle: 'Stock disponible', chemin: 'stock', module: 'stock' },
+    { libelle: 'Stock initial', chemin: 'stocks-initiaux', module: 'stock' },
+    { libelle: 'Conditionnements', chemin: 'conditionnements', module: 'conditionnements' },
     { libelle: 'Mouvements de stock', chemin: 'mouvements-stock', module: 'stock' },
     { libelle: 'Inventaires', chemin: 'inventaires', module: 'inventaires' },
   ],
@@ -151,6 +153,7 @@ export const espacesActivites: EspaceActivite[] = [
       {
         titre: 'Ventes',
         entrees: [
+          { libelle: 'Avoirs clients', chemin: 'avoirs', module: 'avoirs' },
           { libelle: 'Devis', chemin: 'devis', module: 'devis' },
           { libelle: 'Commandes clients', chemin: 'commandes-clients', module: 'commandes_clients' },
           ventes,

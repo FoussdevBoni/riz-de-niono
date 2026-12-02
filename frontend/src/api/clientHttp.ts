@@ -113,7 +113,7 @@ async function executer<T>(methode: string, chemin: string, options: OptionsRequ
 export const clientHttp = {
   get: <T>(chemin: string, parametres?: ParametresRequete, signal?: AbortSignal) =>
     executer<T>('GET', chemin, { parametres, signal }),
-  post: <T>(chemin: string, corps?: unknown) => executer<T>('POST', chemin, { corps }),
+  post: <T>(chemin: string, corps?: unknown, entetes?: Record<string, string>) => executer<T>('POST', chemin, { corps, entetes }),
   patch: <T>(chemin: string, corps: unknown) => executer<T>('PATCH', chemin, { corps }),
   supprimer: <T>(chemin: string) => executer<T>('DELETE', chemin),
   /** Envoie les octets d'un fichier (PUT), avec son nom d'origine encodé dans X-Nom-Fichier (document 04). */
