@@ -38,6 +38,7 @@ export const CHEMIN_TABLEAU_DE_BORD = 'tableau-de-bord';
 /** Adresse de chaque module dans la navigation unique. */
 export const ADRESSES: Record<string, string> = {
   ventes: '/ventes',
+  'vue-ventes': '/ventes/vue-ensemble',
   devis: '/ventes/devis',
   'commandes-clients': '/ventes/commandes',
   livraisons: '/ventes/livraisons',
@@ -57,6 +58,7 @@ export const ADRESSES: Record<string, string> = {
   'categories-produits': '/stock/categories',
   depenses: '/depenses',
   'types-depenses': '/depenses/types',
+  'vue-production': '/production/vue-ensemble',
   productions: '/production/recoltes',
   'operations-agricoles': '/production/travaux',
   'campagnes-agricoles': '/production/campagnes',
@@ -64,6 +66,7 @@ export const ADRESSES: Record<string, string> = {
   cultures: '/production/cultures',
   'equipes-production': '/production/equipes',
   'types-operations-agricoles': '/production/types-travaux',
+  'vue-transformation': '/transformation/vue-ensemble',
   'operations-transformation': '/transformation/operations',
   'unites-transformation': '/transformation/ateliers',
   'site-web': '/site-web',
@@ -101,6 +104,7 @@ export const groupesMenu: GroupeMenu[] = [
           { libelle: 'Paiements reçus', chemin: 'encaissements', module: 'encaissements', activite: VENTE },
           { libelle: 'Retours', chemin: 'retours-clients', module: 'retours_clients', activite: VENTE },
           { libelle: 'Avoirs', chemin: 'avoirs', module: 'avoirs' },
+          { libelle: 'Vue d’ensemble', chemin: 'vue-ventes', module: 'tableau_de_bord_commercialisation', activite: 'commercialisation' },
         ],
       },
     ],
@@ -164,6 +168,7 @@ export const groupesMenu: GroupeMenu[] = [
           { libelle: 'Cultures', chemin: 'cultures', module: 'cultures', activite: 'production' },
           { libelle: 'Équipes', chemin: 'equipes-production', module: 'equipes_production', activite: 'production' },
           { libelle: 'Types de travaux', chemin: 'types-operations-agricoles', module: 'types_operations_agricoles', activite: 'production' },
+          { libelle: 'Vue d’ensemble', chemin: 'vue-production', module: 'tableau_de_bord_production', activite: 'production' },
         ],
       },
     ],
@@ -177,6 +182,7 @@ export const groupesMenu: GroupeMenu[] = [
         entrees: [
           { libelle: 'Transformations', chemin: 'operations-transformation', module: 'operations_transformation', activite: 'transformation' },
           { libelle: 'Ateliers', chemin: 'unites-transformation', module: 'unites_transformation', activite: 'transformation' },
+          { libelle: 'Vue d’ensemble', chemin: 'vue-transformation', module: 'tableau_de_bord_transformation', activite: 'transformation' },
         ],
       },
     ],

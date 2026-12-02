@@ -64,7 +64,9 @@ export const sitePublicController = {
   },
   async produits(requete: Request, reponse: Response) {
     const query = lireCorps(requete.query);
-    reponse.json(await sitePublicService.produits({ q: lireChaine(query, 'q', { max: 100 }), categorie_id: lireObjectId(query, 'categorie_id') }));
+    const page = Number(query.page ?? 1);
+    if (!Number.isSafeInteger(page) || page < 1 || page > 10_000) throw erreurs.donneesInvalides('Page de catalogue invalide.');
+    reponse.json(await sitePublicService.produits({ page, q: lireChaine(query, 'q', { max: 100 }), categorie_id: lireObjectId(query, 'categorie_id') }));
   },
   async produit(requete: Request, reponse: Response) {
     reponse.json(await sitePublicService.produit(lireSlug(requete.params.slug)));

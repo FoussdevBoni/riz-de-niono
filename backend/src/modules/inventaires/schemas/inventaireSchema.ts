@@ -10,6 +10,7 @@ const ligneInventaireSchema = new Schema(
   {
     ligne_id: { type: Schema.Types.ObjectId, required: true },
     produit_id: { type: Schema.Types.ObjectId, required: true },
+    format_id: { type: Schema.Types.ObjectId, default: null },
     quantite_theorique: { type: Schema.Types.Decimal128, required: true },
     version_stock: { type: Number, required: true },
     quantite_comptee: { type: Schema.Types.Decimal128, required: true },

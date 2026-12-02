@@ -156,7 +156,7 @@ export const sitePublicService = {
     return { ...(await contenuAvecImages(actualite.publie!)), publie_at: actualite.publie_at };
   },
 
-  async produits(filtres: { q?: string; categorie_id?: string }) {
+  async produits(filtres: { q?: string; categorie_id?: string; page?: number }) {
     const motif = filtres.q ? new RegExp(echapperRegex(filtres.q), 'i') : null;
     const produits = await ProduitModel.find(
       {
@@ -166,9 +166,12 @@ export const sitePublicService = {
       },
       PROJECTION_PRODUIT,
     )
-      .sort({ 'publication.mise_en_avant': -1, nom: 1 })
-      .limit(100)
+      .sort({ 'publication.mise_en_avant': -1, nom: 1, _id: 1 })
+      .skip(((filtres.page ?? 1) - 1) * 100)
+      .limit(101)
       .lean<DocumentProduit[]>();
+    const pageSuivante = produits.length > 100;
+    if (pageSuivante) produits.pop();
     const [formats, images, disponibles, categoriesPubliees] = await Promise.all([
       formatProduitService.listerPourProduits(produits.map((produit) => String(produit._id))),
       imagesParId(produits.flatMap((produit) => produit.publication?.media_ids ?? [])),
@@ -178,6 +181,7 @@ export const sitePublicService = {
     // Seules les catégories qui contiennent au moins un produit publié sont proposées.
     const categories = await CategorieProduitModel.find({ actif: true, _id: { $in: categoriesPubliees } }, { nom: 1 }).sort({ nom: 1 }).lean<{ _id: unknown; nom: string }[]>();
     return {
+      page_suivante: pageSuivante,
       items: produits.map((produit) => projeterProduit(produit, formats.get(String(produit._id)) ?? [], images, disponibles)),
       categories: categories.map((categorie) => ({ id: String(categorie._id), nom: categorie.nom })),
     };

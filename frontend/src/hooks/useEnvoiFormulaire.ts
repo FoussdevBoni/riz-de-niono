@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { ContexteBrouillon } from './useChampBrouillon';
 import { useCallback, useContext, useRef, useState } from 'react';
 
@@ -14,6 +15,7 @@ interface ErreurEnvoi {
  * La saisie n'est jamais réinitialisée en cas d'échec : le formulaire garde son propre état.
  */
 export function useEnvoiFormulaire() {
+  const client = useQueryClient();
   const brouillon = useContext(ContexteBrouillon);
   const verrou = useRef(false);
   const [erreur, setErreur] = useState<ErreurEnvoi | null>(null);
@@ -28,6 +30,7 @@ export function useEnvoiFormulaire() {
     try {
       await action();
       brouillon?.effacer();
+      void client.invalidateQueries({ queryKey: ['stock'] });
     } catch (cause) {
       setErreur({ message: messageErreur(cause), champ: champErreur(cause) });
     } finally {
@@ -35,7 +38,7 @@ export function useEnvoiFormulaire() {
       brouillon?.envoi(false);
       setEnvoi(false);
     }
-  }, [brouillon]);
+  }, [brouillon, client]);
 
   /** Message à placer sous le champ nommé, s'il est concerné. */
   const erreurChamp = (nom: string): string | null => (erreur?.champ === nom ? erreur.message : null);

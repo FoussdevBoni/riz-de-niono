@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lirePage, creerApi } from '../src/donnees.js';
-import { ecrirePanier, lignesDevis, lirePanier } from '../src/panier.js';
+import { lirePage, creerApi } from '../src/services/donnees.ts';
+import { ecrirePanier, lignesDevis, lirePanier } from '../src/utils/panier.ts';
 
 test('le panier conserve plusieurs produits au rechargement', () => {
   const valeurs = new Map();
@@ -39,4 +39,22 @@ test('le client public ne transmet pas de cookie de session', async () => {
     const reponse = await api('devis', { method: 'POST', headers: { 'Idempotency-Key': 'demande' } });
     assert.equal(reponse.reference, 'DEV-1');
   } finally { globalThis.fetch = originale; }
+});
+test('le devis charge aussi les produits des pages suivantes', async () => {
+  const page = await lirePage(new URL('https://example.test/devis?produit=dernier'), async (chemin) => {
+    if (chemin === 'produits') return { items: [{ id: 'premier' }], categories: [], page_suivante: true };
+    if (chemin === 'produits?page=2') return { items: [{ id: 'dernier' }], categories: [], page_suivante: false };
+    return null;
+  });
+  assert.deepEqual(page.catalogue.items.map(({ id }) => id), ['premier', 'dernier']);
+  assert.equal(page.selection, 'dernier');
+});
+
+test('l’accueil reste disponible si le catalogue échoue', async () => {
+  const page = await lirePage(new URL('https://example.test/'), async (chemin) => {
+    if (chemin === 'produits') throw new Error('Catalogue indisponible');
+    return chemin === 'pages/accueil' ? { titre: 'Accueil publié' } : null;
+  });
+  assert.equal(page.contenu.titre, 'Accueil publié');
+  assert.equal(page.catalogue, null);
 });

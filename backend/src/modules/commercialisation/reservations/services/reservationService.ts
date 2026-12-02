@@ -228,9 +228,9 @@ export const reservationService = {
    * les réservations les plus récentes sont réduites du strict nécessaire (docs/v2/03).
    * Renvoie les commandes concernées.
    */
-  async reajusterApresBaisse(produitId: string, formatId: string, session: ClientSession): Promise<string[]> {
+  async reajusterApresBaisse(produitId: string, formatId: string, session: ClientSession, quantiteApresAjustement?: string): Promise<string[]> {
     const etat = await stockService.lireEtatStock(produitId, formatId, session);
-    let exces = decimal.soustraire(etat.reservee, etat.presente);
+    let exces = decimal.soustraire(etat.reservee, quantiteApresAjustement ?? etat.presente);
     if (decimal.comparer(exces, ZERO) <= 0) return [];
     const reservations = (await reservationService.lireActives({ produit_id: new Types.ObjectId(produitId), format_id: new Types.ObjectId(formatId) }, session)).reverse();
     const commandes = new Set<string>();

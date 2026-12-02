@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router';
 
 import { useSession } from '../modules/authentification/hooks/useSession';
-import { possedePermission } from '../modules/authentification/utils/permissions';
+import { usePeut } from '../modules/authentification/hooks/usePeut';
 import type { CodeAction } from '../modules/profil/types/profilTypes';
 import { satisfaitActivite, type ExigenceActivite } from './menusNavigation';
 
@@ -24,7 +24,9 @@ export function RouteAutorisee({
 }) {
   const { profil } = useSession();
   const location = useLocation();
-  const autorise = satisfaitActivite(profil, activite) && possedePermission(profil, module) && (!action || possedePermission(profil, module, action));
+  const peutConsulter = usePeut(module);
+  const peutAgir = usePeut(module, action);
+  const autorise = satisfaitActivite(profil, activite) && peutConsulter && peutAgir;
   if (!autorise) return <Navigate to="/403" replace state={{ depuis: location.pathname }} />;
   return <>{children}</>;
 }

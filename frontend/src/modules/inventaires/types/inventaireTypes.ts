@@ -3,6 +3,7 @@ import type { StatutOperation } from '../../production/productions/types/product
 export interface LigneInventaire {
   ligne_id: string;
   produit_id: string;
+  format_id?: string | null;
   produit_nom?: string | null;
   /** Stock relevé par le serveur à la saisie ou à la dernière modification des lignes. */
   quantite_theorique: string;
@@ -30,6 +31,7 @@ export interface Inventaire {
 
 export interface LigneInventaireSaisie {
   produit_id: string;
+  format_id?: string | null;
   produit_nom?: string | null;
   quantite_comptee: string;
   motif_ecart?: string | null;

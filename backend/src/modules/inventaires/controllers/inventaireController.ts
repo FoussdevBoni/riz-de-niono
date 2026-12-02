@@ -27,7 +27,11 @@ function lireLignes(donnees: Donnees): LigneComptee[] | undefined {
     if (!estObjectId(ligne.produit_id)) {
       throw erreurs.donneesInvalides(`Produit invalide pour la ligne ${index}.`, { champ: `lignes[${index}].produit_id` });
     }
+    if (ligne.format_id != null && !estObjectId(ligne.format_id)) {
+      throw erreurs.donneesInvalides('Format de comptage invalide.', { champ: `lignes[${index}].format_id` });
+    }
     return {
+      format_id: estObjectId(ligne.format_id) ? ligne.format_id.toLowerCase() : null,
       produit_id: ligne.produit_id.toLowerCase(),
       // Un comptage peut être nul : « 0 » est admis.
       quantite_comptee: obligatoire(lireDecimal(ligne, 'quantite_comptee'), `lignes[${index}].quantite_comptee`),

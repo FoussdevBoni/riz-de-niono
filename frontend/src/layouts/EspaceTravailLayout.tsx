@@ -225,13 +225,58 @@ export function EspaceTravailLayout() {
     definirCompact(!compact);
   }
 
+  // Navigation principale validée : un lien par module ; les rubriques secondaires sont dans le module (onglets).
   const navigation = (
     <>
-      {groupes.map((groupe) => (
-        <SectionNavigation key={groupe.code} section={{ titre: groupe.libelle, entrees: groupe.sections.flatMap((section) => section.entrees) }} />
-      ))}
+      {groupes.map((groupe) => {
+        const premiere = groupe.sections[0]!.entrees[0]!;
+        const Icone = ICONES[premiere.chemin] ?? LayoutDashboard;
+        return (
+          <NavLink
+            key={groupe.code}
+            className={() => `menu__lien${groupeCourant?.code === groupe.code ? ' active' : ''}`}
+            title={groupe.libelle}
+            to={ADRESSES[premiere.chemin]!}
+          >
+            <Icone aria-hidden="true" size={18} strokeWidth={1.9} />
+            <span>{groupe.libelle}</span>
+          </NavLink>
+        );
+      })}
     </>
   );
+  const barreOnglets = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // Pastille glissante sous l'onglet actif, onglet actif ramené dans la zone visible, fondus de bord.
+    const barre = barreOnglets.current;
+    if (!barre) return;
+    const actif = barre.querySelector<HTMLElement>('.onglets-module__lien.active');
+    const placer = () => {
+      if (actif) {
+        barre.style.setProperty('--indicateur-x', `${actif.offsetLeft}px`);
+        barre.style.setProperty('--indicateur-largeur', `${actif.offsetWidth}px`);
+      }
+      barre.dataset.debut = barre.scrollLeft <= 1 ? 'oui' : 'non';
+      barre.dataset.fin = barre.scrollLeft + barre.clientWidth >= barre.scrollWidth - 1 ? 'oui' : 'non';
+    };
+    if (actif) {
+      const gauche = actif.offsetLeft - 24;
+      const droite = actif.offsetLeft + actif.offsetWidth + 24 - barre.clientWidth;
+      if (barre.scrollLeft > gauche) barre.scrollLeft = gauche;
+      else if (barre.scrollLeft < droite) barre.scrollLeft = droite;
+    }
+    placer();
+    const image = requestAnimationFrame(() => { barre.dataset.pret = ''; });
+    const observateur = new ResizeObserver(placer);
+    observateur.observe(barre);
+    barre.addEventListener('scroll', placer, { passive: true });
+    return () => {
+      cancelAnimationFrame(image);
+      observateur.disconnect();
+      barre.removeEventListener('scroll', placer);
+    };
+  }, [pathname]);
+  const ongletsModule = groupes.find((g) => g.code === groupeCourant?.code)?.sections.flatMap((section) => section.entrees) ?? [];
 
   const marque = (
     <Link to="/" className="marque-travail">
@@ -360,6 +405,23 @@ export function EspaceTravailLayout() {
       </header>
 
       <main id="contenu" ref={contenu} className="contenu contenu-travail" tabIndex={-1}>
+        {ongletsModule.length > 1 && (
+          <div className="contenu-travail__onglets">
+            <nav ref={barreOnglets} className="onglets-module" aria-label={`Rubriques : ${groupeCourant!.libelle}`}>
+              <span className="onglets-module__indicateur" aria-hidden="true" />
+              {ongletsModule.map((entree) => (
+                <Link
+                  key={entree.chemin}
+                  to={ADRESSES[entree.chemin]!}
+                  className={`onglets-module__lien${entree === entreeCourante ? ' active' : ''}`}
+                  aria-current={entree === entreeCourante ? 'page' : undefined}
+                >
+                  {entree.libelle}
+                </Link>
+              ))}
+            </nav>
+          </div>
+        )}
         <div key={pathname} className="contenu-travail__page">
           {confirmationEdition?.origine === pathname + search && (
             <Alerte ton="succes">
@@ -413,6 +475,7 @@ export function EspaceTravailLayout() {
           </button>
         </div>
         <nav className="panneau-plus__liens" aria-label="Toutes les rubriques">
+          <NavLink className="menu__lien" to="/" end><LayoutDashboard aria-hidden="true" size={18} /><span>Accueil</span></NavLink>
           {navigation}
           {parametres.map((section) => <SectionNavigation key={section.titre} section={section} />)}
         </nav>

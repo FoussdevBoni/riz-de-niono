@@ -38,6 +38,7 @@ export interface Depense {
 }
 
 export interface DonneesDepense {
+  paiement?: { cle_idempotence: string; montant: string; mode: string };
   activite?: Activite | null;
   type_depense_id?: string;
   date_depense?: string;

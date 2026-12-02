@@ -1,3 +1,5 @@
+import { MODES_PAIEMENT } from '../../../components/BlocPaiement';
+import { usePeut } from '../../authentification/hooks/usePeut';
 import { useChampBrouillon } from '../../../hooks/useChampBrouillon';
 import { type FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -51,6 +53,13 @@ export function DepenseFormulaire({
   const [rattachement, setRattachement] = useChampBrouillon('rattachement', { campagneId: depense?.campagne_id ?? '', siteId: depense?.site_id ?? '' });
   const [uniteId, setUniteId] = useChampBrouillon('uniteId', depense?.unite_transformation_id ?? '');
   const [materielId, setMaterielId] = useChampBrouillon('materielId', depense?.materiel_id ?? '');
+  const peutValider = usePeut('depenses', 'validation');
+  const [declarerPaiement, setDeclarerPaiement] = useChampBrouillon('declarerPaiement', false);
+  const [montantVerse, setMontantVerse] = useChampBrouillon('montantVerse', '');
+  const [mode, setMode] = useChampBrouillon('modePaiement', 'especes');
+  const [clePaiement] = useChampBrouillon('clePaiement', () => crypto.randomUUID());
+  const avecPaiement = !depense && peutValider && declarerPaiement;
+  const paiementSaisi = decimalSaisi(montantVerse);
   const { envoi, executer, erreurChamp, erreurGenerale } = useEnvoiFormulaire();
 
   const optionsTypes = types.filter((type) => type.actif || type._id === typeId).map((type) => ({ valeur: type._id, libelle: type.nom }));
@@ -71,12 +80,13 @@ export function DepenseFormulaire({
         ...(activite === 'production' ? { site_id: rattachement.siteId || null, campagne_id: rattachement.campagneId || null } : {}),
         ...(activite === 'transformation' ? { unite_transformation_id: uniteId || null } : {}),
         materiel_id: materielId || null,
+        ...(avecPaiement ? { paiement: { cle_idempotence: clePaiement, montant: paiementSaisi ?? '', mode } } : {}),
       }),
     );
   }
 
   const generale = erreurGenerale(CHAMPS);
-  const complet = Boolean(typeId && date && montant.trim() && libelle.trim() && (activite !== 'production' || (rattachement.siteId && rattachement.campagneId)));
+  const complet = Boolean((!avecPaiement || (Number(paiementSaisi) > 0 && mode)) && typeId && date && montant.trim() && libelle.trim() && (activite !== 'production' || (rattachement.siteId && rattachement.campagneId)));
   return (
     <form className="formulaire formulaire--carte" onSubmit={soumettre} noValidate>
       {generale && <Alerte ton="erreur">{generale}</Alerte>}
@@ -118,12 +128,23 @@ export function DepenseFormulaire({
           aide="Facultatif : par exemple pour l’entretien d’un équipement."
         />
       </div>
+      {!depense && peutValider && <fieldset className="champ champ-cases">
+        <legend className="champ__libelle">Paiement</legend>
+        <label className="champ-cases__option">
+          <input type="checkbox" checked={declarerPaiement} onChange={(event) => setDeclarerPaiement(event.target.checked)} />
+          Enregistrer un paiement à la date de la dépense
+        </label>
+        {avecPaiement && <div className="grille-champs">
+          <ChampFormulaire libelle="Montant versé (FCFA)" required inputMode="decimal" value={montantVerse} onChange={(event) => setMontantVerse(event.target.value)} />
+          <ChampSelection libelle="Mode de paiement" options={MODES_PAIEMENT} value={mode} onChange={(event) => setMode(event.target.value)} />
+        </div>}
+      </fieldset>}
       <div className="formulaire__actions">
         <Link to={retour} className="bouton bouton--secondaire">
           Annuler
         </Link>
         <button type="submit" className="bouton" disabled={envoi || !complet}>
-          {envoi ? 'Enregistrement…' : 'Enregistrer le brouillon'}
+          {envoi ? 'Enregistrement…' : avecPaiement ? 'Valider la dépense et le paiement' : 'Enregistrer le brouillon'}
         </button>
       </div>
     </form>

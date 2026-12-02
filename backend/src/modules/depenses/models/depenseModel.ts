@@ -21,6 +21,8 @@ export interface DocumentDepense {
   type_depense_id: Types.ObjectId;
   date_depense: Date;
   montant: Types.Decimal128;
+  cle_creation?: string;
+  empreinte_creation?: string;
   montant_paye?: Types.Decimal128;
   paiements?: {
     paiement_id: Types.ObjectId;

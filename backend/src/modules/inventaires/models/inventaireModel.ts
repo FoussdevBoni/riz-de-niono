@@ -6,6 +6,7 @@ import { inventaireSchema } from '../schemas/inventaireSchema.js';
 export interface DocumentLigneInventaire {
   ligne_id: Types.ObjectId;
   produit_id: Types.ObjectId;
+  format_id?: Types.ObjectId | null;
   quantite_theorique: Types.Decimal128;
   version_stock: number;
   quantite_comptee: Types.Decimal128;

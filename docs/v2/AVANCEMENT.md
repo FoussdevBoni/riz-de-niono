@@ -75,13 +75,22 @@ Constats :
 
 - **Retours fournisseurs (2 déc. 2026).** Les nouveaux avoirs et remboursements sont enregistrés dans `avoirs` et `paiements` pendant la transaction de retour. La fiche Achat affiche la référence et permet d’annuler le retour. Le rapport Argent reprend les remboursements reçus depuis le registre des paiements. La migration 005 conserve les identifiants et les affectations historiques, sans réécrire les achats ni les mouvements de stock. Simulation, insertion et rejeu vérifiés sur une base V2 éphémère. La simulation sur `riz_de_niono_v2_dev` n’a trouvé aucun avoir ni remboursement historique à reprendre. Sur la base de tests V2, le scénario ciblé a vérifié les annulations, le refus tant que l’avoir est utilisé et le rétablissement du stock.
 
+## Reprise des frontends après audit
+
+- Les arbitrages du 2 décembre 2026 figurent dans la conception V2. Les pages métier de gestion ont rejoint leurs modules. Le changement conserve les classes visuelles du dashboard.
+- TanStack Query est raccordé aux lectures génériques, aux disponibilités et au compteur de notifications. Le hook `usePeut` est utilisé par les gardes et les écrans d’administration du site. La migration des autres contrôles et des invalidations par domaine reste à poursuivre.
+- Le code applicatif du site public est passé à TypeScript strict, avec Tailwind CSS, React Router et TanStack Query. Le build utilise toujours un pré-rendu statique. Le catalogue public est paginé, le devis charge les pages suivantes, et le build exige les trois URL de configuration du site.
+- L’inventaire relève et valide les quantités physiques par format, avec compatibilité pour les lignes historiques sans format. Le test multi-format et la suite Inventaires/Dépenses (14 tests) ont réussi sur la base V2 de tests. Il reste à couvrir la réduction d’une réservation active pendant un comptage.
+
+- Une dépense avec paiement peut être validée en une seule transaction. Le test ciblé a vérifié le plafond et la reprise sans doublon sur la base V2 de tests.
+
 ## Reste à faire
 
 - Achats : vérifier dans le navigateur l’annulation des retours et le rapprochement du rapport Argent avec le registre des remboursements. Le remboursement ultérieur d’un avoir fournisseur reste à relier au registre des paiements.
 - Modèles de rôles modifiables pour les fonctions métier.
 - Tests d'intégration des nouveaux parcours et non-régression complète. Les scénarios de commercialisation ont été alignés sur les réservations et la modification avant livraison. Vérification globale en cours.
 - Rejouer les suites Achats et Inventaires/Dépenses après les corrections du test de visibilité des achats sans site et de l'ordre de validation des dépenses de production. Les tests ciblés ajoutés après la première exécution ont réussi.
-- Dépenses : paiement en saisie unique et consolidation des flux dans les rapports. Valorisation provisoire des récoltes et régularisations propagées (lot 7) ; vérifier la transformation enrichie.
+- Dépenses : vérifier en recette la saisie unique avec paiement et consolider les flux dans les rapports. Valorisation provisoire des récoltes et régularisations propagées (lot 7) ; vérifier la transformation enrichie.
 - Transverses : documents PDF, modèles de droits, alertes (stock bas, livraisons et réceptions en retard) en notifications.
 - Site web : authentification et URL signées pour les justificatifs privés historiques, notifications e-mail, tests de téléversement et validation complète dans le navigateur.
 - Frontend de gestion : création rapide de produit dans les formulaires.

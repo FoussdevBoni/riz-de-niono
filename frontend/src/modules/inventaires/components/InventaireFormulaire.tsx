@@ -9,12 +9,14 @@ import { useEnvoiFormulaire } from '../../../hooks/useEnvoiFormulaire';
 import { formaterNombre, formaterQuantite } from '../../../utils/formatage';
 import { dateVersSaisie, decimalSaisi, decimalVersSaisie, texteFacultatif } from '../../../utils/saisie';
 import type { Produit } from '../../produits/types/produitTypes';
+import { cleStock } from '../../stock/hooks/useStocksDisponibles';
 import type { StockProduit } from '../../stock/types/stockTypes';
 import type { DonneesInventaire, Inventaire } from '../types/inventaireTypes';
 
 interface LigneSaisie {
   cle: number;
   produitId: string;
+  formatId?: string;
   comptee: string;
   motif: string;
 }
@@ -45,12 +47,12 @@ export function InventaireFormulaire({
   const [date, setDate] = useChampBrouillon('date', dateVersSaisie(inventaire?.date_inventaire) || new Date().toISOString().slice(0, 10));
   const [lignes, setLignes] = useChampBrouillon<LigneSaisie[]>('lignes', () =>
     inventaire
-      ? inventaire.lignes.map((ligne) => nouvelleLigne({ produitId: ligne.produit_id, comptee: decimalVersSaisie(ligne.quantite_comptee), motif: ligne.motif_ecart ?? '' }))
+      ? inventaire.lignes.map((ligne) => nouvelleLigne({ produitId: ligne.produit_id, formatId: ligne.format_id ?? '', comptee: decimalVersSaisie(ligne.quantite_comptee), motif: ligne.motif_ecart ?? '' }))
       : [nouvelleLigne({ motif: stockInitial ? 'Stock initial' : '' })],
   );
   const { envoi, executer, erreurChamp, erreurGenerale } = useEnvoiFormulaire();
   const stockables = produits.filter((produit) => produit.actif && produit.stockable);
-  const theorique = (produitId: string) => Number(stocks.get(produitId)?.quantite_disponible ?? 0);
+  const theorique = (produitId: string, formatId?: string) => Number(stocks.get(cleStock(produitId, formatId))?.quantite_presente ?? 0);
 
   function changer(cle: number, modification: Partial<LigneSaisie>) {
     setLignes((actuelles) => actuelles.map((ligne) => (ligne.cle === cle ? { ...ligne, ...modification } : ligne)));
@@ -61,12 +63,12 @@ export function InventaireFormulaire({
     void executer(() =>
       onEnregistrer({
         date_inventaire: date,
-        lignes: lignes.map((ligne) => ({ produit_id: ligne.produitId, quantite_comptee: decimalSaisi(ligne.comptee) ?? '', motif_ecart: texteFacultatif(ligne.motif) })),
+        lignes: lignes.map((ligne) => ({ produit_id: ligne.produitId, format_id: ligne.formatId || null, quantite_comptee: decimalSaisi(ligne.comptee) ?? '', motif_ecart: texteFacultatif(ligne.motif) })),
       }),
     );
   }
 
-  const champs = ['date_inventaire', 'lignes', ...lignes.flatMap((_, i) => ['produit_id', 'quantite_comptee', 'motif_ecart'].map((nom) => `lignes[${i}].${nom}`))];
+  const champs = ['date_inventaire', 'lignes', ...lignes.flatMap((_, i) => ['produit_id', 'format_id', 'quantite_comptee', 'motif_ecart'].map((nom) => `lignes[${i}].${nom}`))];
   const generale = erreurGenerale(champs);
   const complet = Boolean(date && lignes.length > 0 && lignes.every((ligne) => ligne.produitId && ligne.comptee.trim()));
 
@@ -79,9 +81,12 @@ export function InventaireFormulaire({
         {erreurChamp('lignes') && <p className="champ__erreur">{erreurChamp('lignes')}</p>}
         {lignes.map((ligne, index) => {
           const produit = produits.find((element) => element._id === ligne.produitId);
-          const ecart = ligne.produitId && ligne.comptee.trim() ? Number(decimalSaisi(ligne.comptee) ?? 0) - theorique(ligne.produitId) : null;
+          const formats = produit?.formats?.filter((format) => format.actif || format._id === ligne.formatId) ?? [];
+          const format = formats.find((element) => element._id === ligne.formatId);
+          const unite = format?.type === 'contenant' ? format.libelle : produit?.unite_stock;
+          const ecart = ligne.produitId && ligne.comptee.trim() ? Number(decimalSaisi(ligne.comptee) ?? 0) - theorique(ligne.produitId, ligne.formatId) : null;
           const options = stockables
-            .filter((element) => element._id === ligne.produitId || !lignes.some((autre) => autre.produitId === element._id))
+
             .filter((element) => !stockInitial || element._id === ligne.produitId || theorique(element._id) === 0)
             .map((element) => ({ valeur: element._id, libelle: element.nom }));
           return (
@@ -90,12 +95,20 @@ export function InventaireFormulaire({
                 libelle={`Produit ${index + 1}`}
                 options={options}
                 value={ligne.produitId}
-                onChange={(evenement) => changer(ligne.cle, { produitId: evenement.target.value })}
+                onChange={(evenement) => changer(ligne.cle, { produitId: evenement.target.value, formatId: '' })}
                 erreur={erreurChamp(`lignes[${index}].produit_id`)}
-                aide={ligne.produitId ? `Stock théorique actuel : ${formaterQuantite(String(theorique(ligne.produitId)), produit?.unite_stock)}` : undefined}
+                aide={ligne.produitId ? `Stock théorique actuel : ${formaterQuantite(String(theorique(ligne.produitId, ligne.formatId)), unite)}` : undefined}
               />
+              {formats.length > 0 && <ChampSelection
+                libelle="Format compté"
+                libelleVide="Format d’origine"
+                options={formats.map((element) => ({ valeur: element._id, libelle: element.libelle }))}
+                value={ligne.formatId ?? ''}
+                onChange={(evenement) => changer(ligne.cle, { formatId: evenement.target.value })}
+                erreur={erreurChamp(`lignes[${index}].format_id`)}
+              />}
               <ChampFormulaire
-                libelle={`Quantité comptée${produit ? ` (${produit.unite_stock})` : ''}`}
+                libelle={`Quantité comptée${unite ? ` (${unite})` : ''}`}
                 inputMode="decimal"
                 value={ligne.comptee}
                 onChange={(evenement) => changer(ligne.cle, { comptee: evenement.target.value })}

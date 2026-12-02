@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Types, type ClientSession } from 'mongoose';
 import type { ModePaiement } from '../../reglements-fournisseurs/services/reglementFournisseurService.js';
 import { couvreActivite, couvreSiteOperation } from '../../authentification/services/authentificationService.js';
@@ -230,6 +231,7 @@ export const depenseService = {
   async creer(
     contexte: ContexteSession,
     donnees: Required<Pick<DonneesDepense, 'type_depense_id' | 'date_depense' | 'montant' | 'libelle'>> & DonneesDepense,
+    paiement?: { cle: string; montant: string; mode: ModePaiement; date: Date },
   ): Promise<DepensePublique> {
     const depense: Required<DonneesDepense> = {
       ...donnees,
@@ -239,16 +241,54 @@ export const depenseService = {
       unite_transformation_id: donnees.unite_transformation_id ?? null,
       materiel_id: donnees.materiel_id ?? null,
     };
+    if (paiement && !authentificationService.possedePermission(contexte, 'depenses', 'validation')) {
+      throw erreurs.accesRefuse('Vous ne pouvez pas valider cette dépense et son paiement.');
+    }
+    if (paiement && (decimal.comparer(paiement.montant, '0') <= 0 || decimal.comparer(paiement.montant, depense.montant) > 0)) {
+      throw erreurs.conflit('montant_superieur_au_solde', 'Indiquez un paiement positif dans la limite du montant de la dépense.');
+    }
+    const cle = paiement ? createHash('sha256').update(JSON.stringify([contexte.utilisateur_id, paiement.cle])).digest('hex') : undefined;
+    const empreinte = paiement ? createHash('sha256').update(JSON.stringify([depense, paiement])).digest('hex') : undefined;
+    async function retrouver() {
+      if (!cle) return null;
+      const existante = await DepenseModel.findOne({ cle_creation: cle }).lean<DocumentDepense>();
+      if (!existante) return null;
+      const visible = await trouverVisible(contexte, String(existante._id));
+      if (visible.empreinte_creation !== empreinte) {
+        throw erreurs.conflit('cle_idempotence_reutilisee', 'Cette clé correspond à une autre dépense.');
+      }
+      return formater(visible);
+    }
+    const existante = await retrouver();
+    if (existante) return existante;
     await verifierSaisie(contexte, depense);
-    const id = await executerTransaction(async (session) => {
-      const [cree] = await DepenseModel.create([{ ...depense, montant: versDecimal(depense.montant), montant_paye: versDecimal('0'), statut: 'brouillon' }], { session });
-      await journalOperationService.enregistrer(
-        { utilisateur_id: contexte.utilisateur_id, action: 'creation', collection: 'depenses', document_id: String(cree._id) },
-        session,
-      );
-      return String(cree._id);
-    });
-    return depenseService.consulter(contexte, id);
+    try {
+      const id = await executerTransaction(async (session) => {
+        const [cree] = await DepenseModel.create([{
+          ...depense,
+          montant: versDecimal(depense.montant),
+          montant_paye: versDecimal(paiement?.montant ?? '0'),
+          statut: paiement ? 'validee' : 'brouillon',
+          ...(paiement ? {
+            cle_creation: cle,
+            empreinte_creation: empreinte,
+            validated_at: new Date(),
+            validated_by_id: contexte.utilisateur_id,
+            paiements: [{ ...paiement, montant: versDecimal(paiement.montant), paiement_id: new Types.ObjectId() }],
+          } : {}),
+        }], { session });
+        const evenement = { utilisateur_id: contexte.utilisateur_id, collection: 'depenses', document_id: String(cree._id) };
+        await journalOperationService.enregistrer({ ...evenement, action: 'creation' }, session);
+        if (paiement) await journalOperationService.enregistrer({ ...evenement, action: 'validation' }, session);
+        return String(cree._id);
+      });
+      return depenseService.consulter(contexte, id);
+    } catch (cause) {
+      if ((cause as { code?: number }).code !== 11000) throw cause;
+      const concurrente = await retrouver();
+      if (!concurrente) throw cause;
+      return concurrente;
+    }
   },
 
   /** Seul un brouillon se modifie ; l'état résultant est contrôlé comme une saisie complète. */

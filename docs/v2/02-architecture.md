@@ -151,4 +151,10 @@ Les composants V1 (`ModaleEdition`, `BrouillonFormulaire`, `ChampCode`, `ChampSe
 
 ## 5. Site public `site-web/`
 
-React + Vite, pré-rendu des pages fixes et des fiches produits (méthode Kolon Agri), panier de devis en `localStorage` sans compte client, hébergement sur un second site Firebase. Le site n'utilise ni cookie de session ni jeton.
+Pré-rendu des pages fixes et des fiches produits, panier de devis en `localStorage` sans compte client et hébergement sur un second site Firebase. Le client HTTP public omet les cookies de session.
+
+### Arbitrage du 2 décembre 2026
+
+Le site public utilise React, TypeScript strict, Vite, Tailwind CSS, React Router et TanStack Query. Les pages, composants, layouts, hooks, services API, types, navigation et utilitaires ont des responsabilités séparées. Les services API portent les appels HTTP. Le pré-rendu statique et l’hydratation partagent le rendu des pages publiques. Le chargement côté navigateur utilise TanStack Query.
+
+La gestion conserve sa stack et son identité visuelle. Les pages et les composants spécifiques rejoignent leurs modules métier. TanStack Query porte les requêtes, le cache et les invalidations. Le hook `usePeut` centralise les vérifications côté interface. Le serveur continue de contrôler les droits.

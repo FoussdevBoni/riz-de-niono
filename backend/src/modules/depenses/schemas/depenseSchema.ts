@@ -26,6 +26,8 @@ export const depenseSchema = new Schema(
     /** Montant en FCFA. */
     montant: { type: Schema.Types.Decimal128, required: true },
     montant_paye: { type: Schema.Types.Decimal128 },
+    cle_creation: { type: String },
+    empreinte_creation: { type: String },
     paiements: { type: [{
       _id: false,
       paiement_id: Schema.Types.ObjectId,
@@ -51,3 +53,4 @@ export const depenseSchema = new Schema(
 // Document 03 : index sur campagne_id, site_id et date_depense pour le tableau de bord de production.
 depenseSchema.index({ campagne_id: 1, site_id: 1, date_depense: -1 });
 depenseSchema.index({ activite: 1, date_depense: -1 });
+depenseSchema.index({ cle_creation: 1 }, { unique: true, partialFilterExpression: { cle_creation: { $type: 'string' } } });

@@ -133,6 +133,7 @@ after(async () => {
   await base.collection('depenses').deleteMany({ _id: { $in: depenses } });
   await base.collection('mouvements_stock').deleteMany({ produit_id: { $in: produits } });
   await base.collection('stocks').deleteMany({ produit_id: { $in: produits } });
+  await base.collection('formats_produits').deleteMany({ produit_id: { $in: produits } });
   for (const collection of ['categories_produits', 'produits', 'sites_production', 'campagnes_agricoles', 'unites_transformation', 'materiels', 'types_depenses']) {
     documents.push(...(await idsDe(collection, { code: motif })));
     await base.collection(collection).deleteMany({ code: motif });
@@ -147,6 +148,25 @@ after(async () => {
 });
 
 describe('Inventaires', () => {
+  it('compte séparément le vrac et les sacs d’un même produit', async () => {
+    const produit = attendu(await appel('POST', '/produits', jetonAdmin, {
+      code: `${prefixe}-MULTIFORMAT`, nom: 'Produit multi-format', categorie_id: ref.categorie,
+      unite_stock: 'kg', activites: ['production'],
+    }), 201).corps._id as string;
+    const sac = attendu(await appel('POST', `/produits/${produit}/formats`, jetonAdmin, {
+      libelle: 'Sac de 25 kg', contenance: '25',
+    }), 201).corps._id as string;
+    const inventaire = attendu(await creerInventaire([
+      { produit_id: produit, quantite_comptee: '10', motif_ecart: 'Stock initial vrac' },
+      { produit_id: produit, format_id: sac, quantite_comptee: '2', motif_ecart: 'Stock initial sacs' },
+    ]), 201).corps;
+    assert.notEqual(inventaire.lignes[0].format_id, sac);
+    assert.equal(inventaire.lignes[1].format_id, sac);
+    attendu(await appel('POST', `/inventaires/${inventaire._id}/validation`, jetonAdmin), 200);
+    assert.equal((await stockService.lireEtatStock(produit, sac)).presente, '2');
+    assert.equal((await stockService.lireEtatStock(produit, inventaire.lignes[0].format_id)).presente, '10');
+  });
+
   it('saisit le stock initial d’un produit sans stock', async () => {
     attendu(await creerInventaire([{ produit_id: ref.npk, quantite_comptee: '120' }]), 422, 'donnees_invalides');
     const creation = attendu(await creerInventaire([{ produit_id: ref.npk, quantite_comptee: '120', motif_ecart: 'Stock initial' }]), 201);
@@ -308,6 +328,30 @@ it('V2 règle une dépense par plusieurs paiements sans double comptage', async 
   const annule = attendu(await appel('POST', `${base}/paiements/${partiel.paiements[0]._id}/annulation`, jetonAdmin, { motif: 'Saisie en double' }), 200).corps;
   assert.equal(annule.montant_paye, '700');
   assert.equal(annule.statut_paiement, 'partiel');
+});
+
+it('V2 saisit une dépense et son paiement sans doublon', async () => {
+  const type = attendu(await appel('POST', '/types-depenses', jetonAdmin, {
+    code: `${prefixe}-PAY-CREATION`, nom: 'Test paiement à la création',
+  }), 201).corps;
+  const saisie = {
+    type_depense_id: type._id,
+    date_depense: '2026-07-10',
+    montant: '1000',
+    libelle: `${prefixe} Dépense et paiement`,
+    paiement: { cle_idempotence: `${prefixe}-CREATION`, montant: '300', mode: 'especes' },
+  };
+  attendu(await appel('POST', '/depenses', jetonAdmin, {
+    ...saisie, paiement: { ...saisie.paiement, montant: '1001' },
+  }), 409);
+  const cree = attendu(await appel('POST', '/depenses', jetonAdmin, saisie), 201).corps;
+  assert.equal(cree.statut, 'validee');
+  assert.equal(cree.montant_paye, '300');
+  assert.equal(cree.paiements.length, 1);
+  assert.equal(attendu(await appel('POST', '/depenses', jetonAdmin, saisie), 201).corps._id, cree._id);
+  attendu(await appel('POST', '/depenses', jetonAdmin, {
+    ...saisie, paiement: { ...saisie.paiement, montant: '301' },
+  }), 409, 'cle_idempotence_reutilisee');
 });
 
 describe('Dépenses', () => {

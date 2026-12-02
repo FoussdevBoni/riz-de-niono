@@ -60,13 +60,20 @@ export const depenseController = {
 
   async creer(requete: Request, reponse: Response) {
     const donnees = lireDonnees(requete.body);
+    const corps = lireCorps(requete.body);
+    const paiement = corps.paiement == null ? null : lireCorps(corps.paiement);
     const depense = await depenseService.creer(lireSession(reponse), {
       ...donnees,
       type_depense_id: obligatoire(donnees.type_depense_id, 'type_depense_id'),
       date_depense: obligatoire(donnees.date_depense, 'date_depense'),
       montant: obligatoire(donnees.montant, 'montant'),
       libelle: obligatoire(donnees.libelle, 'libelle'),
-    });
+    }, paiement ? {
+      cle: obligatoire(lireChaine(paiement, 'cle_idempotence', { max: 100 }), 'cle_idempotence'),
+      montant: obligatoire(lireQuantite(paiement, 'montant'), 'montant'),
+      mode: obligatoire(lireFiltreValeur(paiement, 'mode', MODES_PAIEMENT), 'mode'),
+      date: obligatoire(donnees.date_depense, 'date_depense'),
+    } : undefined);
     reponse.status(201).json(depense);
   },
 

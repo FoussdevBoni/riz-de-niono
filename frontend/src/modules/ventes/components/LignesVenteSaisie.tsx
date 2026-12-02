@@ -88,7 +88,7 @@ export function LignesVenteSaisie({
         const stockVrac = vrac ? stocks.get(cleStock(ligne.produitId, vrac._id)) : undefined;
         const demande = Number(decimalSaisi(ligne.quantite) ?? 0);
         const libre = Number(stock?.quantite_libre ?? 0);
-        const manque = produit?.stockable && stocks.size > 0 && demande > libre;
+        const manque = produit?.stockable && Boolean(stock) && demande > libre;
         const ensachable = miseEnSacsPossible && format?.type === 'contenant' && Boolean(vrac);
         const options = produits
           .filter((element) => element.actif || element._id === ligne.produitId)
@@ -121,7 +121,7 @@ export function LignesVenteSaisie({
                 onChange={(evenement) => changer(ligne.cle, { quantite: evenement.target.value })}
                 erreur={erreurChamp(`lignes[${index}].quantite`)}
                 aide={
-                  produit?.stockable && stocks.size > 0
+                  produit?.stockable && stock
                     ? `Disponible : ${formaterQuantite(stock?.quantite_libre ?? '0', unite ?? '')}${manque && !ligne.miseEnSacs ? ' · quantité insuffisante' : ''}`
                     : undefined
                 }

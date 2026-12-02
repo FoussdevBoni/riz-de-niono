@@ -5,97 +5,100 @@ import { createBrowserRouter, Outlet, RouterProvider, type RouteObject } from 'r
 import { EspaceTravailLayout } from '../layouts/EspaceTravailLayout';
 import { PublicLayout } from '../layouts/PublicLayout';
 import { FournisseurSession } from '../modules/authentification/components/FournisseurSession';
-import { ConnexionPage } from '../pages/authentification/ConnexionPage';
-import { MotDePasseOubliePage } from '../pages/authentification/MotDePasseOubliePage';
-import { ReinitialiserMotDePassePage } from '../pages/authentification/ReinitialiserMotDePassePage';
-import { ClientModifierPage, ClientNouveauPage, ClientPage, ClientsPage } from '../pages/partagees/ClientsPages';
-import { CommandeClientPage } from '../pages/commercialisation/CommandeClientPage';
-import { CommandeClientModifierPage, CommandeClientNouveauPage, CommandesClientsPage } from '../pages/commercialisation/CommandesClientsPages';
-import { EncaissementModifierPage, EncaissementNouveauPage, EncaissementPage, EncaissementsPage } from '../pages/partagees/EncaissementsPages';
-import { RetourClientModifierPage, RetourClientNouveauPage, RetourClientPage, RetoursClientsPage } from '../pages/partagees/RetoursClientsPages';
-import { VentePage } from '../pages/partagees/VentePage';
-import { VenteModifierPage, VenteNouveauPage, VentesPage } from '../pages/partagees/VentesPages';
-import { JournalOperationPage, JournalOperationsPage } from '../pages/administration/JournalOperationsPages';
-import { ParametresEntrepriseModifierPage, ParametresEntreprisePage } from '../pages/administration/ParametresEntreprisePages';
-import { RoleModifierPage, RoleNouveauPage, RolePage, RolesPage } from '../pages/administration/RolesPages';
-import { UtilisateurModifierPage, UtilisateurNouveauPage, UtilisateurPage, UtilisateursPage } from '../pages/administration/UtilisateursPages';
-import { AchatPage } from '../pages/partagees/AchatPage';
-import { AchatModifierPage, AchatNouveauPage, AchatsPage } from '../pages/partagees/AchatsPages';
-import { FournisseurModifierPage, FournisseurNouveauPage, FournisseurPage, FournisseursPage } from '../pages/partagees/FournisseursPages';
-import { ReglementFournisseurPage } from '../pages/partagees/ReglementFournisseurPage';
+import { ConnexionPage } from '../modules/authentification/pages/ConnexionPage';
+import { MotDePasseOubliePage } from '../modules/authentification/pages/MotDePasseOubliePage';
+import { ReinitialiserMotDePassePage } from '../modules/authentification/pages/ReinitialiserMotDePassePage';
+import { ClientModifierPage, ClientNouveauPage, ClientPage, ClientsPage } from '../modules/commercialisation/clients/pages/ClientsPages';
+import { CommandeClientPage } from '../modules/commercialisation/commandes-clients/pages/CommandeClientPage';
+import { CommandeClientModifierPage, CommandeClientNouveauPage, CommandesClientsPage } from '../modules/commercialisation/commandes-clients/pages/CommandesClientsPages';
+import { EncaissementModifierPage, EncaissementNouveauPage, EncaissementPage, EncaissementsPage } from '../modules/commercialisation/encaissements/pages/EncaissementsPages';
+import { RetourClientModifierPage, RetourClientNouveauPage, RetourClientPage, RetoursClientsPage } from '../modules/commercialisation/retours-clients/pages/RetoursClientsPages';
+import { VentePage } from '../modules/ventes/pages/VentePage';
+import { VenteModifierPage, VenteNouveauPage, VentesPage } from '../modules/ventes/pages/VentesPages';
+import { JournalOperationPage, JournalOperationsPage } from '../modules/journal-operations/pages/JournalOperationsPages';
+import { ParametresEntrepriseModifierPage, ParametresEntreprisePage } from '../modules/parametres-entreprise/pages/ParametresEntreprisePages';
+import { RoleModifierPage, RoleNouveauPage, RolePage, RolesPage } from '../modules/roles/pages/RolesPages';
+import { UtilisateurModifierPage, UtilisateurNouveauPage, UtilisateurPage, UtilisateursPage } from '../modules/utilisateurs/pages/UtilisateursPages';
+import { AchatPage } from '../modules/achats/pages/AchatPage';
+import { AchatModifierPage, AchatNouveauPage, AchatsPage } from '../modules/achats/pages/AchatsPages';
+import { FournisseurModifierPage, FournisseurNouveauPage, FournisseurPage, FournisseursPage } from '../modules/fournisseurs/pages/FournisseursPages';
+import { ReglementFournisseurPage } from '../modules/reglements-fournisseurs/pages/ReglementFournisseurPage';
 import {
   ReglementFournisseurModifierPage,
   ReglementFournisseurNouveauPage,
   ReglementsFournisseursPage,
-} from '../pages/partagees/ReglementsFournisseursPages';
+} from '../modules/reglements-fournisseurs/pages/ReglementsFournisseursPages';
 import {
   CategorieProduitModifierPage,
   CategorieProduitNouveauPage,
   CategorieProduitPage,
   CategoriesProduitsPage,
-} from '../pages/partagees/CategoriesProduitsPages';
-import { ProduitModifierPage, ProduitNouveauPage } from '../pages/partagees/ProduitEditionPages';
-import { ProduitPage } from '../pages/partagees/ProduitPage';
-import { ProduitsPage } from '../pages/partagees/ProduitsPage';
-import { CultureModifierPage, CultureNouveauPage, CulturePage, CulturesPage } from '../pages/production/CulturesPages';
+} from '../modules/categories-produits/pages/CategoriesProduitsPages';
+import { ProduitModifierPage, ProduitNouveauPage } from '../modules/produits/pages/ProduitEditionPages';
+import { ProduitPage } from '../modules/produits/pages/ProduitPage';
+import { ProduitsPage } from '../modules/produits/pages/ProduitsPage';
+import { CultureModifierPage, CultureNouveauPage, CulturePage, CulturesPage } from '../modules/production/cultures/pages/CulturesPages';
 import {
   EquipeProductionModifierPage,
   EquipeProductionNouveauPage,
   EquipeProductionPage,
   EquipesProductionPage,
-} from '../pages/production/EquipesProductionPages';
-import { OperationAgricoleModifierPage, OperationAgricoleNouveauPage } from '../pages/production/OperationAgricoleEditionPages';
-import { OperationAgricolePage } from '../pages/production/OperationAgricolePage';
-import { OperationsAgricolesPage } from '../pages/production/OperationsAgricolesPage';
+} from '../modules/production/equipes-production/pages/EquipesProductionPages';
+import { OperationAgricoleModifierPage, OperationAgricoleNouveauPage } from '../modules/production/operations-agricoles/pages/OperationAgricoleEditionPages';
+import { OperationAgricolePage } from '../modules/production/operations-agricoles/pages/OperationAgricolePage';
+import { OperationsAgricolesPage } from '../modules/production/operations-agricoles/pages/OperationsAgricolesPage';
 import {
   TypeOperationAgricoleModifierPage,
   TypeOperationAgricoleNouveauPage,
   TypeOperationAgricolePage,
   TypesOperationsAgricolesPage,
-} from '../pages/production/TypesOperationsAgricolesPages';
-import { DepenseModifierPage, DepenseNouveauPage, DepensePage, DepensesPage } from '../pages/partagees/DepensesPages';
-import { InventaireModifierPage, InventaireNouveauPage, InventairePage, InventairesPage } from '../pages/partagees/InventairesPages';
-import { MaterielModifierPage, MaterielNouveauPage, MaterielPage, MaterielsPage } from '../pages/partagees/MaterielsPages';
-import { TypeDepenseModifierPage, TypeDepenseNouveauPage, TypeDepensePage, TypesDepensesPage } from '../pages/partagees/TypesDepensesPages';
-import { MouvementsStockPage } from '../pages/partagees/MouvementsStockPage';
-import { MouvementStockPage } from '../pages/partagees/MouvementStockPage';
-import { StockPage } from '../pages/partagees/StockPage';
-import { CampagneAgricoleModifierPage } from '../pages/production/CampagneAgricoleModifierPage';
-import { CampagneAgricoleNouveauPage } from '../pages/production/CampagneAgricoleNouveauPage';
-import { CampagneAgricolePage } from '../pages/production/CampagneAgricolePage';
-import { CampagnesAgricolesPage } from '../pages/production/CampagnesAgricolesPage';
-import { ProductionModifierPage } from '../pages/production/ProductionModifierPage';
-import { ProductionNouveauPage } from '../pages/production/ProductionNouveauPage';
-import { ProductionPage } from '../pages/production/ProductionPage';
-import { ProductionsPage } from '../pages/production/ProductionsPage';
-import { SiteProductionModifierPage } from '../pages/production/SiteProductionModifierPage';
-import { SiteProductionNouveauPage } from '../pages/production/SiteProductionNouveauPage';
-import { SiteProductionPage } from '../pages/production/SiteProductionPage';
-import { SitesProductionPage } from '../pages/production/SitesProductionPage';
-import { ProfilModifierPage } from '../pages/profil/ProfilModifierPage';
-import { ProfilMotDePassePage } from '../pages/profil/ProfilMotDePassePage';
-import { ProfilPage } from '../pages/profil/ProfilPage';
+} from '../modules/production/types-operations-agricoles/pages/TypesOperationsAgricolesPages';
+import { DepenseModifierPage, DepenseNouveauPage, DepensePage, DepensesPage } from '../modules/depenses/pages/DepensesPages';
+import { InventaireModifierPage, InventaireNouveauPage, InventairePage, InventairesPage } from '../modules/inventaires/pages/InventairesPages';
+import { MaterielModifierPage, MaterielNouveauPage, MaterielPage, MaterielsPage } from '../modules/materiels/pages/MaterielsPages';
+import { TypeDepenseModifierPage, TypeDepenseNouveauPage, TypeDepensePage, TypesDepensesPage } from '../modules/types-depenses/pages/TypesDepensesPages';
+import { MouvementsStockPage } from '../modules/stock/pages/MouvementsStockPage';
+import { MouvementStockPage } from '../modules/stock/pages/MouvementStockPage';
+import { StockPage } from '../modules/stock/pages/StockPage';
+import { CampagneAgricoleModifierPage } from '../modules/production/campagnes-agricoles/pages/CampagneAgricoleModifierPage';
+import { CampagneAgricoleNouveauPage } from '../modules/production/campagnes-agricoles/pages/CampagneAgricoleNouveauPage';
+import { CampagneAgricolePage } from '../modules/production/campagnes-agricoles/pages/CampagneAgricolePage';
+import { CampagnesAgricolesPage } from '../modules/production/campagnes-agricoles/pages/CampagnesAgricolesPage';
+import { ProductionModifierPage } from '../modules/production/productions/pages/ProductionModifierPage';
+import { ProductionNouveauPage } from '../modules/production/productions/pages/ProductionNouveauPage';
+import { ProductionPage } from '../modules/production/productions/pages/ProductionPage';
+import { ProductionsPage } from '../modules/production/productions/pages/ProductionsPage';
+import { SiteProductionModifierPage } from '../modules/production/sites-production/pages/SiteProductionModifierPage';
+import { SiteProductionNouveauPage } from '../modules/production/sites-production/pages/SiteProductionNouveauPage';
+import { SiteProductionPage } from '../modules/production/sites-production/pages/SiteProductionPage';
+import { SitesProductionPage } from '../modules/production/sites-production/pages/SitesProductionPage';
+import { ProfilModifierPage } from '../modules/profil/pages/ProfilModifierPage';
+import { ProfilMotDePassePage } from '../modules/profil/pages/ProfilMotDePassePage';
+import { ProfilPage } from '../modules/profil/pages/ProfilPage';
 import { AccesRefusePage } from '../pages/systeme/AccesRefusePage';
-import { ConditionnementNouveauPage, ConditionnementsPage, StockInitialNouveauPage, StocksInitiauxPage } from '../pages/partagees/OperationsStockPages';
-import { AvoirPage, AvoirsPage } from '../pages/commercialisation/AvoirsPages';
-import { DevisFichePage, DevisListePage, DevisNouveauPage } from '../pages/commercialisation/DevisPages';
-import { MediasSitePage, MessagesSitePage, ProduitSitePage, SiteGestionPage } from '../pages/partagees/SiteGestionPages';
-import { RapportsPage } from '../pages/systeme/RapportsPage';
-import { RecherchePage } from '../pages/systeme/RecherchePage';
-import { NotificationsPage } from '../pages/systeme/NotificationsPage';
-import { TableauDeBordPage } from '../pages/systeme/TableauDeBordPage';
-import { OperationTransformationPage } from '../pages/transformation/OperationTransformationPage';
+import { TableauDeBordCommercialisationPage } from '../modules/commercialisation/tableau-de-bord/pages/TableauDeBordCommercialisationPage';
+import { TableauDeBordProductionPage } from '../modules/production/tableau-de-bord/pages/TableauDeBordProductionPage';
+import { TableauDeBordTransformationPage } from '../modules/transformation/tableau-de-bord/pages/TableauDeBordTransformationPage';
+import { ConditionnementNouveauPage, ConditionnementsPage, StockInitialNouveauPage, StocksInitiauxPage } from '../modules/stock/pages/OperationsStockPages';
+import { AvoirPage, AvoirsPage } from '../modules/commercialisation/avoirs/pages/AvoirsPages';
+import { DevisFichePage, DevisListePage, DevisNouveauPage } from '../modules/commercialisation/devis/pages/DevisPages';
+import { MediasSitePage, MessagesSitePage, ProduitSitePage, SiteGestionPage } from '../modules/site-web/pages/SiteGestionPages';
+import { RapportsPage } from '../modules/rapports/pages/RapportsPage';
+import { RecherchePage } from '../modules/recherche/pages/RecherchePage';
+import { NotificationsPage } from '../modules/notifications/pages/NotificationsPage';
+import { TableauDeBordPage } from '../modules/accueil/pages/TableauDeBordPage';
+import { OperationTransformationPage } from '../modules/transformation/operations-transformation/pages/OperationTransformationPage';
 import {
   OperationsTransformationPage,
   OperationTransformationModifierPage,
   OperationTransformationNouveauPage,
-} from '../pages/transformation/OperationsTransformationPages';
+} from '../modules/transformation/operations-transformation/pages/OperationsTransformationPages';
 import {
   UniteTransformationModifierPage,
   UniteTransformationNouveauPage,
   UniteTransformationPage,
   UnitesTransformationPage,
-} from '../pages/transformation/UnitesTransformationPages';
+} from '../modules/transformation/unites-transformation/pages/UnitesTransformationPages';
 import { ADRESSES, cheminModule, groupesMenu, menuParametres, toutesLesEntrees, type EntreeMenu } from './menusNavigation';
 import { AncienneAdresse, RedirectionGroupe } from './RedirectionsNavigation';
 import { RouteAutorisee } from './RouteAutorisee';
@@ -192,6 +195,9 @@ const PAGES_ESPACES: Record<string, PagesModule> = {
 /** Pages partagées (pages/partagees), servies sous /:activite/… dans chaque espace dont le menu les contient. */
 const PAGES_PARTAGEES: Record<string, PagesModule> = {
   rapports: { liste: RapportsPage },
+  'vue-ventes': { liste: TableauDeBordCommercialisationPage },
+  'vue-production': { liste: TableauDeBordProductionPage },
+  'vue-transformation': { liste: TableauDeBordTransformationPage },
   produits: { liste: ProduitsPage, nouveau: ProduitNouveauPage, fiche: ProduitPage, modifier: ProduitModifierPage },
   'categories-produits': {
     liste: CategoriesProduitsPage,
