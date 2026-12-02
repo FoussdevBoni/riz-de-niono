@@ -64,6 +64,7 @@ export function AchatPage() {
   const [montantAvoir, setMontantAvoir] = useState('');
   const [cleAvoir, setCleAvoir] = useState(() => crypto.randomUUID());
   const [annulerAvoir, setAnnulerAvoir] = useState('');
+  const [retourAAnnuler, setRetourAAnnuler] = useState('');
   const [retourOuvert, setRetourOuvert] = useState(false);
   const [quantitesRetour, setQuantitesRetour] = useState<Record<string, string>>({});
   const [traitementRetour, setTraitementRetour] = useState<TraitementRetour>('aucun');
@@ -192,7 +193,7 @@ export function AchatPage() {
                   Retour fournisseur
                 </button>
               )}
-              {achat.statut !== 'annulee' && peutValider && !achat.retours?.length && !achat.avoirs_utilises?.some((avoir) => !avoir.annule_at) && (
+              {achat.statut !== 'annulee' && peutValider && !achat.retours?.some((retour) => !retour.annule) && !achat.avoirs_utilises?.some((avoir) => !avoir.annule_at) && (
                 <button type="button" className="bouton bouton--danger" onClick={() => setAction('annuler')}>
                   Annuler
                 </button>
@@ -430,12 +431,29 @@ export function AchatPage() {
             {achat.retours.map((retour) => (
               <li key={retour._id}>
                 {formaterDate(retour.date)} · {retour.motif}
+                {retour.reference_financiere && ` · ${retour.reference_financiere}`}
                 {retour.avoir && Number(retour.avoir) > 0 ? ` · Avoir de ${formaterMontant(retour.avoir)}` : ''}
                 {retour.remboursement ? ` · Remboursement de ${formaterMontant(retour.remboursement.montant)}` : ''}
+                {retour.annule ? <span> · Annulé{retour.motif_annulation ? ` · ${retour.motif_annulation}` : ''}</span>
+                  : achat.statut === 'validee' && possedePermission(profil, 'retours_fournisseurs', 'validation') && (
+                    <button type="button" className="bouton bouton--secondaire" onClick={() => setRetourAAnnuler(retour._id)}>
+                      Annuler le retour
+                    </button>
+                  )}
               </li>
             ))}
           </ul>
         </div>
+      )}
+      {retourAAnnuler && (
+        <DialogueAction titre="Annuler le retour fournisseur ?" libelleConfirmer="Annuler le retour" danger motif
+          onFermer={() => setRetourAAnnuler('')} onConfirmer={async (motif) => {
+            try { await achatService.annulerRetour(id, retourAAnnuler, motif); }
+            catch (cause) { throw new Error(messageErreur(cause)); }
+            setRetourAAnnuler(''); requete.recharger();
+          }}>
+          <p>Le stock et le solde de l’achat seront recalculés. Si le retour comporte un remboursement, son enregistrement sera annulé.</p>
+        </DialogueAction>
       )}
       {retourOuvert && (
         <DialogueAction titre="Retour fournisseur" libelleConfirmer="Enregistrer le retour" motif

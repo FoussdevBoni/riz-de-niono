@@ -150,6 +150,8 @@ after(async () => {
     ...(await idsDe('formats_produits', { produit_id: { $in: produits } })),
   ];
   await base.collection('reglements_fournisseurs').deleteMany({ achat_id: { $in: achats } });
+  await base.collection('avoirs').deleteMany({ fournisseur_id: { $in: fournisseurs } });
+  await base.collection('paiements').deleteMany({ nature: 'remboursement_fournisseur', 'contexte.achat_id': { $in: achats } });
   await base.collection('achats').deleteMany({ _id: { $in: achats } });
   await base.collection('fournisseurs').deleteMany({ _id: { $in: fournisseurs } });
   await base.collection('operations_agricoles').deleteMany({ campagne_id: { $in: campagnes } });
@@ -487,8 +489,27 @@ it('V2 retourne des articles reçus et enregistre une seule fois le remboursemen
   assert.equal(utilise.montant_regle, '0');
   assert.equal(utilise.solde_restant, '19000');
   assert.equal(attendu(await appel('POST', url, jetonAdmin, paiementAvoir), 200).corps.avoirs_utilises.length, 1);
+  const annulationRetour = `${chemin}/${retourId}/annulation`;
+  attendu(await appel('POST', annulationRetour, jetonAdmin, { motif: 'Erreur de saisie' }), 409, 'avoir_fournisseur_engage');
   const annule = attendu(await appel('POST', `${url}/${utilise.avoirs_utilises[0]._id}/annulation`, jetonAdmin, { motif: 'Mauvaise affectation' }), 200).corps;
   assert.equal(annule.solde_restant, '20000');
+  const corrige = attendu(await appel('POST', annulationRetour, jetonAdmin, { motif: 'Erreur de saisie' }), 200).corps;
+  assert.equal(corrige.retours[1].annule, true);
+  assert.equal(corrige.lignes[0].quantite_retournee, '2');
+  attendu(await appel('POST', annulationRetour, jetonAdmin, { motif: 'Erreur de saisie' }), 200);
+  const annulationRemboursement = `${chemin}/${retourne.retours[0]._id}/annulation`;
+  const annuleRemboursement = attendu(await appel('POST', annulationRemboursement, jetonAdmin, { motif: 'Saisie en double' }), 200).corps;
+  assert.equal(annuleRemboursement.retours[0].annule, true);
+  assert.equal(annuleRemboursement.lignes[0].quantite_retournee, '0');
+  const base = mongoose.connection.db!;
+  const paiement = await base.collection('paiements').findOne({ _id: new mongoose.Types.ObjectId(retourne.retours[0]._id) });
+  assert.equal(paiement?.statut, 'annule');
+  assert.equal(paiement?.montant.toString(), '2000');
+  const avoir = await base.collection('avoirs').findOne({ _id: new mongoose.Types.ObjectId(retourId) });
+  assert.equal(avoir?.statut, 'annule');
+  assert.equal(avoir?.utilisations.length, 1);
+  assert.equal(avoir?.utilisations[0].annulee, true);
+  assert.equal(await solde(ref.engrais), avant);
 });
 
 describe('Contrôles de saisie et périmètre', () => {

@@ -172,6 +172,12 @@ export const achatController = {
     ));
   },
 
+  async annulerRetour(requete: Request, reponse: Response) {
+    reponse.json(await achatService.annulerRetour(
+      lireSession(reponse), lireIdentifiant(requete.params.id), lireIdentifiant(requete.params.retourId), lireMotif(requete.body),
+    ));
+  },
+
   async retourner(requete: Request, reponse: Response) {
     const donnees = lireCorps(requete.body);
     const traitement = obligatoire(lireFiltreValeur(donnees, 'traitement', ['aucun', 'avoir', 'remboursement'] as const), 'traitement');

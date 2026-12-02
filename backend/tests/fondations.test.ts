@@ -31,6 +31,8 @@ import {
 } from '../src/database/migrations/executeurMigrations.js';
 import { restaurerSauvegarde, sauvegarderBase, supprimerBaseEphemere } from '../src/database/sauvegarde/sauvegardeMongo.js';
 
+import { migration005 } from '../src/migrations/005-registres-retours-fournisseurs.js';
+
 const { Decimal128, ObjectId } = mongoose.mongo;
 
 let client: mongoose.mongo.MongoClient;
@@ -255,4 +257,43 @@ describe('Mécanisme de migration', () => {
       /double/,
     );
   });
+});
+
+it('reprend les retours fournisseurs V2 sans stock ni doublon', async () => {
+  const db = await baseEphemere('migrations');
+  const [source, cible, fournisseur, avoir, remboursement, actif, annule] =
+    Array.from({ length: 7 }, () => new ObjectId());
+  const date = new Date('2026-06-01T12:00:00Z');
+  const d = (valeur: string) => Decimal128.fromString(valeur);
+  await db.collection('achats').insertMany([
+    { _id: source, fournisseur_id: fournisseur, retours: [
+      { retour_id: avoir, traitement: 'avoir', date, avoir: d('120.25'), avoir_utilise: d('40.10') },
+      { retour_id: remboursement, traitement: 'remboursement', date, remboursement: { montant: d('15.50'), mode: 'especes', date } },
+    ] },
+    { _id: cible, fournisseur_id: fournisseur, avoirs_utilises: [
+      { utilisation_id: actif, achat_source_id: source, retour_id: avoir, montant: d('40.10'), date },
+      { utilisation_id: annule, achat_source_id: source, retour_id: avoir, montant: d('10.05'), date, annule_at: date, motif_annulation: 'Correction' },
+    ] },
+  ]);
+  const stock = db.collection('mouvements_stock');
+  await stock.insertOne({ origine: { type: 'retour_fournisseur', id: avoir } });
+  const avant = await db.collection('achats').find().toArray();
+  const contexte = { db, simulation: true, journal: () => undefined };
+  assert.deepEqual(await migration005.appliquer(contexte), { avoirs: 1, remboursements: 1, insertions: 0 });
+  assert.equal(await db.collection('avoirs').countDocuments(), 0);
+  contexte.simulation = false;
+  assert.deepEqual(await migration005.appliquer(contexte), { avoirs: 1, remboursements: 1, insertions: 2 });
+  await migration005.verifierApres!(contexte);
+  assert.deepEqual(await migration005.appliquer(contexte), { avoirs: 1, remboursements: 1, insertions: 0 });
+  const credit = await db.collection('avoirs').findOne({ _id: avoir });
+  assert.equal(credit?.montant_initial.toString(), '120.25');
+  assert.equal(credit?.montant_utilise.toString(), '40.1');
+  assert.equal(credit?.utilisations[1].motif_annulation, 'Correction');
+  assert.equal(String(credit?.utilisations[0].achat_id), String(cible));
+  const paiement = await db.collection('paiements').findOne({ _id: remboursement });
+  assert.equal(paiement?.montant.toString(), '15.50');
+  assert.equal(paiement?.sens, 'entree');
+  assert.equal(paiement?.statut, 'valide');
+  assert.deepEqual(await db.collection('achats').find().toArray(), avant);
+  assert.equal(await stock.countDocuments(), 1);
 });

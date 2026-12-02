@@ -28,6 +28,10 @@ export interface RetourFournisseur {
   montant: string;
   traitement: TraitementRetour;
   avoir: string | null;
+  annule: boolean;
+  annule_at?: string;
+  motif_annulation?: string;
+  reference_financiere?: string;
   remboursement: { montant: string; mode: string; date: string } | null;
 }
 

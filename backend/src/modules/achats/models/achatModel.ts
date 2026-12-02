@@ -27,6 +27,8 @@ export interface RetourFournisseur {
   avoir_utilise?: Types.Decimal128 | null;
   remboursement?: { montant: Types.Decimal128; mode: string; date: Date } | null;
   annule: boolean;
+  annule_at?: Date;
+  motif_annulation?: string;
 }
 
 export interface DocumentAchat {

@@ -248,6 +248,7 @@ function Argent({ d }: { d: any }) {
         colonnes={[{ libelle: 'Flux' }, { libelle: 'Mode' }, { libelle: 'Montant', nombre: true }]}
         lignes={[
           ...lignesModes('Reçu des clients', d.entrees.paiements_clients),
+          ...lignesModes('Remboursé par les fournisseurs', d.entrees.remboursements_fournisseurs ?? []),
           ...lignesModes('Payé aux fournisseurs', d.sorties.fournisseurs.par_mode),
           ...lignesModes('Dépenses payées', d.sorties.depenses.par_mode),
           ...lignesModes('Remboursé aux clients', d.sorties.remboursements_clients.par_mode),

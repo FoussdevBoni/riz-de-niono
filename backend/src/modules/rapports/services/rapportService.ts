@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 
 import { decimal, depuisDecimal } from '../../../database/decimalMongo.js';
 import { erreurs } from '../../../http/erreurs/erreurApplication.js';
@@ -195,7 +195,7 @@ async function rapportDepenses(contexte: ContexteSession, filtres: FiltresRappor
 /** Mouvements d'argent réels de la période : jamais présentés comme un bénéfice. */
 async function rapportArgent(contexte: ContexteSession, filtres: FiltresRapport, peut: (m: CodeModule) => boolean) {
   const toutes = activites(contexte, filtres.activite);
-  const [encaissements, reglements, depenses, remboursements] = await Promise.all([
+  const [encaissements, reglements, depenses, remboursements, remboursementsFournisseurs] = await Promise.all([
     peut('encaissements')
       ? EncaissementModel.aggregate([{ $match: { statut: 'validee', activite: { $in: toutes }, ...periode('date_paiement', filtres) } }, { $group: { _id: { mode: '$mode', mois: MOIS('date_paiement') }, montant: { $sum: '$montant' } } }])
       : Promise.resolve([]),
@@ -217,6 +217,13 @@ async function rapportArgent(contexte: ContexteSession, filtres: FiltresRapport,
           { $group: { _id: { mode: '$remboursements.mode', mois: MOIS('remboursements.date') }, montant: { $sum: '$remboursements.montant' } } },
         ])
       : Promise.resolve([]),
+    peut('retours_fournisseurs')
+      ? mongoose.connection.db!.collection('paiements').aggregate([
+          { $match: { nature: 'remboursement_fournisseur', sens: 'entree', statut: 'valide',
+            activite: { $in: toutes }, ...filtreSites(contexte), ...periode('date_paiement', filtres) } },
+          { $group: { _id: { mode: '$mode', mois: MOIS('date_paiement') }, montant: { $sum: '$montant' } } },
+        ]).toArray()
+      : Promise.resolve([]),
   ]);
   type Ligne = { _id: { mode: string | null; mois: string }; montant: Types.Decimal128 };
   const parMode = (lignes: Ligne[]) => {
@@ -234,11 +241,12 @@ async function rapportArgent(contexte: ContexteSession, filtres: FiltresRapport,
     }
   };
   ajouter(encaissements as Ligne[], 'entrees');
+  ajouter(remboursementsFournisseurs as Ligne[], 'entrees');
   for (const lignes of [reglements, depenses, remboursements]) ajouter(lignes as Ligne[], 'sorties');
-  const entrees = total(encaissements as Ligne[]);
+  const entrees = decimal.additionner(total(encaissements as Ligne[]), total(remboursementsFournisseurs as Ligne[]));
   const sorties = decimal.additionner(total(reglements as Ligne[]), total(depenses as Ligne[]), total(remboursements as Ligne[]));
   return {
-    entrees: { total: entrees, paiements_clients: parMode(encaissements as Ligne[]) },
+    entrees: { total: entrees, paiements_clients: parMode(encaissements as Ligne[]), remboursements_fournisseurs: parMode(remboursementsFournisseurs as Ligne[]) },
     sorties: {
       total: sorties,
       fournisseurs: { total: total(reglements as Ligne[]), par_mode: parMode(reglements as Ligne[]) },
@@ -247,7 +255,7 @@ async function rapportArgent(contexte: ContexteSession, filtres: FiltresRapport,
     },
     difference: decimal.soustraire(entrees, sorties),
     par_mois: [...mois.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([cle, valeur]) => ({ mois: cle, ...valeur })),
-    sections: { entrees: peut('encaissements'), fournisseurs: peut('reglements_fournisseurs'), depenses: peut('depenses'), remboursements: peut('avoirs') },
+    sections: { entrees: peut('encaissements') || peut('retours_fournisseurs'), fournisseurs: peut('reglements_fournisseurs'), depenses: peut('depenses'), remboursements: peut('avoirs') },
   };
 }
 

@@ -22,6 +22,8 @@ export const achatService = {
     clientHttp.post<Achat>(`/achats/${id}/avoirs`, demande),
   annulerAvoir: (id: string, utilisationId: string, motif: string) =>
     clientHttp.post<Achat>(`/achats/${id}/avoirs/${utilisationId}/annulation`, { motif }),
+  annulerRetour: (id: string, retourId: string, motif: string) =>
+    clientHttp.post<Achat>(`/achats/${id}/retours/${retourId}/annulation`, { motif }),
   retourner: (id: string, demande: {
     cle_idempotence: string; motif: string; traitement: TraitementRetour; mode?: ModePaiement;
     lignes: { ligne_id: string; quantite: string }[];

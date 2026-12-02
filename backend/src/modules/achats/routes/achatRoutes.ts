@@ -24,4 +24,6 @@ achatRoutes.post('/:id/avoirs', exigerPermission('achats', 'validation'), exiger
 achatRoutes.post('/:id/avoirs/:utilisationId/annulation',
   exigerPermission('achats', 'validation'), exigerPermission('retours_fournisseurs', 'validation'), achatController.annulerUtilisationAvoir);
 achatRoutes.post('/:id/retours', exigerPermission('achats', 'consultation'), exigerPermission('retours_fournisseurs', 'validation'), achatController.retourner);
+achatRoutes.post('/:id/retours/:retourId/annulation',
+  exigerPermission('achats', 'consultation'), exigerPermission('retours_fournisseurs', 'validation'), achatController.annulerRetour);
 achatRoutes.post('/:id/annulation', exigerPermission('achats', 'validation'), achatController.annuler);

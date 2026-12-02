@@ -50,14 +50,14 @@ function formater(a: DocumentAvoir): AvoirPublic {
 }
 
 async function trouver(id: string, session?: ClientSession): Promise<DocumentAvoir> {
-  const avoir = await AvoirModel.findById(id, null, { session }).lean<DocumentAvoir>();
+  const avoir = await AvoirModel.findOne({ _id: id, client_id: { $exists: true } }, null, { session }).lean<DocumentAvoir>();
   if (!avoir) throw erreurs.ressourceIntrouvable('Avoir introuvable.');
   return avoir;
 }
 
 /** Vérifie l'invariant solde ≥ 0 après une écriture et met à jour le statut. */
 async function controlerSolde(id: Types.ObjectId, session: ClientSession): Promise<void> {
-  const avoir = (await AvoirModel.findById(id, null, { session }).lean<DocumentAvoir>())!;
+  const avoir = (await AvoirModel.findOne({ _id: id, client_id: { $exists: true } }, null, { session }).lean<DocumentAvoir>())!;
   const solde = decimal.soustraire(decimal.soustraire(d(avoir.montant_initial), d(avoir.montant_utilise)), d(avoir.montant_rembourse));
   if (decimal.comparer(solde, ZERO) < 0) throw erreurs.conflit('avoir_insuffisant', 'Le montant dépasse ce qui reste sur l’avoir.', { solde: decimal.additionner(solde, ZERO) });
   if (avoir.statut !== 'annule') await AvoirModel.updateOne({ _id: id }, { $set: { statut: decimal.comparer(solde, ZERO) === 0 ? 'solde' : 'actif' } }, { session });
@@ -69,7 +69,7 @@ async function controlerSolde(id: Types.ObjectId, session: ClientSession): Promi
  */
 export const avoirService = {
   async lister(filtres: { client_id?: string; actifs?: boolean }, pagination: ParametresPagination): Promise<PageResultats<AvoirPublic>> {
-    const filtre: Record<string, unknown> = {};
+    const filtre: Record<string, unknown> = { client_id: { $exists: true } };
     if (filtres.client_id) filtre.client_id = filtres.client_id;
     if (filtres.actifs) filtre.statut = 'actif';
     const [liste, total] = await Promise.all([
@@ -221,7 +221,7 @@ export const avoirService = {
 
   /** Remboursements validés d'une période (mouvements d'argent sortants). */
   async totalRembourse(filtreDate: Record<string, Date> | undefined): Promise<string> {
-    const avoirs = await AvoirModel.find({ 'remboursements.0': { $exists: true } }).lean<DocumentAvoir[]>();
+    const avoirs = await AvoirModel.find({ client_id: { $exists: true }, 'remboursements.0': { $exists: true } }).lean<DocumentAvoir[]>();
     let total = ZERO;
     for (const avoir of avoirs) {
       for (const r of avoir.remboursements) {

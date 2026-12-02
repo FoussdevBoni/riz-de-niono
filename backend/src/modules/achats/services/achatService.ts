@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { reglementFournisseurService, type ModePaiement } from '../../reglements-fournisseurs/services/reglementFournisseurService.js';
 import { couvreActivite, couvreSiteOperation } from '../../authentification/services/authentificationService.js';
-import { Types, type ClientSession } from 'mongoose';
+import mongoose, { Types, type ClientSession } from 'mongoose';
+
+import { prochaineReference } from '../../../database/compteurs.js';
 
 import { decimal, depuisDecimal, versDecimal, versObjectIds } from '../../../database/decimalMongo.js';
 import { STATUTS_OPERATION, type StatutOperation } from '../../../database/operationValidableSchema.js';
@@ -60,6 +62,10 @@ export interface AchatPublic {
     montant: string;
     traitement: DemandeRetourFournisseur['traitement'];
     avoir: string | null;
+    annule: boolean;
+    annule_at?: Date;
+    motif_annulation?: string;
+    reference_financiere?: string;
     remboursement: { montant: string; mode: string; date: Date } | null;
   }[];
   statut: StatutOperation;
@@ -157,13 +163,14 @@ function formater(achat: DocumentAchat): AchatPublic {
       _id: String(utilisation.utilisation_id), achat_source_id: String(utilisation.achat_source_id),
       montant: depuisDecimal(utilisation.montant)!, date: utilisation.date, annule_at: utilisation.annule_at,
     })),
-    retours: (achat.retours ?? []).filter((retour) => !retour.annule).map((retour) => ({
+    retours: (achat.retours ?? []).map((retour) => ({
       _id: String(retour.retour_id),
       date: retour.date,
       motif: retour.motif,
       montant: depuisDecimal(retour.montant)!,
       traitement: retour.traitement,
       avoir: depuisDecimal(retour.avoir),
+      annule: Boolean(retour.annule), annule_at: retour.annule_at, motif_annulation: retour.motif_annulation,
       remboursement: retour.remboursement?.montant ? {
         montant: depuisDecimal(retour.remboursement.montant)!,
         mode: retour.remboursement.mode,
@@ -342,7 +349,20 @@ export const achatService = {
   },
 
   async consulter(contexte: ContexteSession, id: string): Promise<AchatPublic> {
-    return formater(await trouverVisible(contexte, id));
+    const achat = await trouverVisible(contexte, id);
+    const fiche = formater(achat);
+    const retours = achat.retours ?? [];
+    if (!retours.length) return fiche;
+    const db = mongoose.connection.db!;
+    const ids = retours.map((retour) => retour.retour_id);
+    const projection = { projection: { reference: 1 } };
+    const [avoirs, paiements] = await Promise.all([
+      db.collection('avoirs').find({ _id: { $in: ids }, achat_id: achat._id, 'origine.type': 'retour_fournisseur' }, projection).toArray(),
+      db.collection('paiements').find({ _id: { $in: ids }, 'contexte.achat_id': achat._id, nature: 'remboursement_fournisseur' }, projection).toArray(),
+    ]);
+    const references = new Map([...avoirs, ...paiements].map((operation) => [String(operation._id), String(operation.reference)]));
+    for (const retour of fiche.retours) retour.reference_financiere = references.get(retour._id);
+    return fiche;
   },
 
   async creer(
@@ -647,17 +667,30 @@ export const achatService = {
 
   async avoirsDisponibles(contexte: ContexteSession, id: string) {
     const cible = await trouverVisible(contexte, id);
+    const avoirs = await mongoose.connection.db!.collection<{
+      _id: Types.ObjectId;
+      achat_id: Types.ObjectId;
+      fournisseur_id: Types.ObjectId;
+      statut: string;
+      motif: string;
+      date: Date;
+      montant_initial: Types.Decimal128;
+      montant_utilise: Types.Decimal128;
+      montant_rembourse: Types.Decimal128;
+    }>('avoirs').find({
+      achat_id: { $ne: cible._id }, fournisseur_id: cible.fournisseur_id, statut: 'actif',
+    }).sort({ date: 1, _id: 1 }).toArray();
     const achats = await AchatModel.find({
-      _id: { $ne: id }, fournisseur_id: cible.fournisseur_id, statut: 'validee',
-      retours: { $elemMatch: { traitement: 'avoir', avoir: { $gt: versDecimal('0') }, annule: false } },
-    }).sort({ date_achat: 1 }).limit(100).lean<DocumentAchat[]>();
-    return achats.filter((achat) => estVisible(contexte, achat)).flatMap((achat) =>
-      (achat.retours ?? []).flatMap((retour) => {
-        const solde = decimal.soustraire(depuisDecimal(retour.avoir) ?? '0', depuisDecimal(retour.avoir_utilise) ?? '0');
-        return !retour.annule && retour.traitement === 'avoir' && decimal.comparer(solde, '0') > 0
-          ? [{ achat_source_id: String(achat._id), retour_id: String(retour.retour_id), motif: retour.motif, date: retour.date, solde }] : [];
-      }),
-    );
+      _id: { $in: avoirs.map((avoir) => avoir.achat_id) }, statut: 'validee',
+    }).lean<DocumentAchat[]>();
+    const visibles = new Set(achats.filter((achat) => estVisible(contexte, achat)).map((achat) => String(achat._id)));
+    return avoirs.filter((avoir) => visibles.has(String(avoir.achat_id))).map((avoir) => ({
+      achat_source_id: String(avoir.achat_id), retour_id: String(avoir._id), motif: avoir.motif, date: avoir.date,
+      solde: decimal.soustraire(
+        decimal.soustraire(depuisDecimal(avoir.montant_initial)!, depuisDecimal(avoir.montant_utilise) ?? '0'),
+        depuisDecimal(avoir.montant_rembourse) ?? '0',
+      ),
+    }));
   },
 
   async utiliserAvoir(contexte: ContexteSession, id: string, donnees: { achat_source_id: string; retour_id: string; montant: string; cle: string }): Promise<AchatPublic> {
@@ -684,10 +717,21 @@ export const achatService = {
         throw erreurs.conflit('montant_superieur_au_solde', 'Le montant dépasse le solde disponible de l’avoir ou de l’achat.');
       }
       const montant = versDecimal(donnees.montant);
+      const utilisation = {
+        achat_source_id: source._id, retour_id: retour.retour_id, cle: donnees.cle,
+        montant, utilisation_id: new Types.ObjectId(), date: new Date(),
+      };
+      const avoirs = mongoose.connection.db!.collection<{ _id: Types.ObjectId; utilisations: Record<string, unknown>[] }>('avoirs');
+      const majAvoir = await avoirs.updateOne({ _id: retour.retour_id, fournisseur_id: source.fournisseur_id, statut: 'actif' }, {
+        $inc: { montant_utilise: montant },
+        $set: { statut: decimal.comparer(disponible, donnees.montant) === 0 ? 'solde' : 'actif', updated_at: utilisation.date },
+        $push: { utilisations: { ...utilisation, achat_id: cible._id, annulee: false } },
+      }, { session });
+      if (!majAvoir.matchedCount) throw erreurs.ressourceIntrouvable('Avoir fournisseur introuvable dans le registre.');
       await AchatModel.updateOne({ _id: source._id, 'retours.retour_id': retour.retour_id }, { $inc: { 'retours.$.avoir_utilise': montant } }, { session });
       await AchatModel.updateOne({ _id: cible._id }, {
         $inc: { montant_avoirs_utilises: montant },
-        $push: { avoirs_utilises: { ...donnees, montant, utilisation_id: new Types.ObjectId(), date: new Date() } },
+        $push: { avoirs_utilises: utilisation },
       }, { session });
       await journalOperationService.enregistrer({
         utilisateur_id: contexte.utilisateur_id, action: 'modification', collection: 'achats', document_id: id,
@@ -706,13 +750,23 @@ export const achatService = {
       const source = await AchatModel.findById(utilisation.achat_source_id).session(session).lean<DocumentAchat>();
       if (!source || !estVisible(contexte, source)) throw erreurs.ressourceIntrouvable('Avoir fournisseur introuvable.');
       const montant = versDecimal(decimal.soustraire('0', depuisDecimal(utilisation.montant)!));
+      const annuleAt = new Date();
+      const majAvoir = await mongoose.connection.db!.collection('avoirs').updateOne({
+        _id: utilisation.retour_id, fournisseur_id: source.fournisseur_id,
+        utilisations: { $elemMatch: { utilisation_id: utilisation.utilisation_id, annulee: false } },
+      }, {
+        $inc: { montant_utilise: montant },
+        $set: { statut: 'actif', updated_at: annuleAt, 'utilisations.$.annulee': true,
+          'utilisations.$.annule_at': annuleAt, 'utilisations.$.motif_annulation': motif },
+      }, { session });
+      if (!majAvoir.matchedCount) throw erreurs.ressourceIntrouvable('Utilisation introuvable dans le registre.');
       const resultat = await AchatModel.updateOne({ _id: source._id, 'retours.retour_id': utilisation.retour_id }, {
         $inc: { 'retours.$.avoir_utilise': montant },
       }, { session });
       if (!resultat.matchedCount) throw erreurs.ressourceIntrouvable('Avoir fournisseur introuvable.');
       await AchatModel.updateOne({ _id: cible._id, 'avoirs_utilises.utilisation_id': utilisationId }, {
         $inc: { montant_avoirs_utilises: montant },
-        $set: { 'avoirs_utilises.$.annule_at': new Date(), 'avoirs_utilises.$.motif_annulation': motif },
+        $set: { 'avoirs_utilises.$.annule_at': annuleAt, 'avoirs_utilises.$.motif_annulation': motif },
       }, { session });
       await journalOperationService.enregistrer({
         utilisateur_id: contexte.utilisateur_id, action: 'modification', collection: 'achats', document_id: id,
@@ -763,6 +817,31 @@ export const achatService = {
       }
       const retourId = new Types.ObjectId();
       const date = new Date();
+      const db = mongoose.connection.db!;
+      const commun = {
+        _id: retourId,
+        tiers: { type: 'fournisseur', id: achat.fournisseur_id },
+        cle_idempotence: null, created_at: date, updated_at: date,
+        created_by_id: contexte.utilisateur_id ? new Types.ObjectId(contexte.utilisateur_id) : null,
+      };
+      if (demande.traitement === 'avoir' && decimal.comparer(excedent, '0') > 0) {
+        await db.collection('avoirs').insertOne({
+          ...commun, reference: await prochaineReference('AVF', session, date),
+          fournisseur_id: achat.fournisseur_id, achat_id: achat._id,
+          origine: { type: 'retour_fournisseur', id: retourId }, motif: demande.motif, date,
+          montant_initial: versDecimal(excedent), montant_utilise: versDecimal('0'), montant_rembourse: versDecimal('0'),
+          utilisations: [], remboursements: [], statut: 'actif',
+        }, { session });
+      }
+      if (aRembourser) {
+        await db.collection('paiements').insertOne({
+          ...commun, reference: await prochaineReference('PAI', session, date),
+          sens: 'entree', nature: 'remboursement_fournisseur',
+          contexte: { achat_id: achat._id, retour_id: retourId }, activite: achat.activite, site_id: achat.site_id,
+          montant: versDecimal(excedent), montant_affecte: versDecimal('0'), mode: demande.mode,
+          date_paiement: date, statut: 'valide',
+        }, { session });
+      }
       await AchatModel.updateOne({ _id: id }, {
         $set: { lignes: achat.lignes.map((ligne) => ({
           ...ligne,
@@ -778,6 +857,55 @@ export const achatService = {
         } },
       }, { session });
       await stockService.enregistrerMouvements({ type: 'retour_fournisseur', id: String(retourId) }, mouvements, contexte, session);
+      await journalOperationService.enregistrer({
+        utilisateur_id: contexte.utilisateur_id, action: 'modification', collection: 'achats', document_id: id,
+      }, session);
+    });
+    return achatService.consulter(contexte, id);
+  },
+
+  async annulerRetour(contexte: ContexteSession, id: string, retourId: string, motif: string): Promise<AchatPublic> {
+    await executerTransaction(async (session) => {
+      const achat = await AchatModel.findById(id).session(session).lean<DocumentAchat>();
+      if (!achat || !estVisible(contexte, achat)) throw erreurs.ressourceIntrouvable('Achat introuvable.');
+      const retour = achat.retours?.find((element) => String(element.retour_id) === retourId);
+      if (!retour) throw erreurs.ressourceIntrouvable('Retour fournisseur introuvable.');
+      if (retour.annule) return;
+      if (achat.statut !== 'validee') throw erreurAchatNonValide(achat.statut);
+      const db = mongoose.connection.db!;
+      const date = new Date();
+      const trace = { annule_at: date, motif_annulation: motif, updated_at: date };
+      if (decimal.comparer(depuisDecimal(retour.avoir) ?? '0', '0') > 0) {
+        const maj = await db.collection('avoirs').updateOne({
+          _id: retour.retour_id, statut: 'actif', montant_utilise: versDecimal('0'), montant_rembourse: versDecimal('0'),
+        }, { $set: { ...trace, statut: 'annule', annulee_at: date } }, { session });
+        if (!maj.matchedCount) throw erreurs.conflit('avoir_fournisseur_engage', 'Annulez les utilisations et remboursements de cet avoir avant le retour.');
+      }
+      if (retour.remboursement) {
+        const maj = await db.collection('paiements').updateOne({
+          _id: retour.retour_id, nature: 'remboursement_fournisseur', statut: 'valide', montant_affecte: versDecimal('0'),
+        }, { $set: { ...trace, statut: 'annule', annule_par_id: contexte.utilisateur_id ? new Types.ObjectId(contexte.utilisateur_id) : null } }, { session });
+        if (!maj.matchedCount) throw erreurs.conflit('remboursement_fournisseur_engage', 'Le remboursement ne peut pas être annulé dans le registre.');
+      }
+      const quantites = new Map(retour.lignes.map((ligne) => [String(ligne.ligne_id), depuisDecimal(ligne.quantite)!]));
+      const impact = retour.traitement === 'aucun' ? '0' : depuisDecimal(retour.montant)!;
+      const recupere = depuisDecimal(retour.avoir ?? retour.remboursement?.montant) ?? '0';
+      await AchatModel.updateOne({ _id: achat._id, 'retours.retour_id': retour.retour_id }, {
+        $set: {
+          lignes: achat.lignes.map((ligne) => ({
+            ...ligne,
+            quantite_retournee: versDecimal(decimal.soustraire(depuisDecimal(ligne.quantite_retournee) ?? '0', quantites.get(String(ligne.ligne_id)) ?? '0')),
+          })),
+          'retours.$.annule': true,
+          'retours.$.annule_at': date,
+          'retours.$.motif_annulation': motif,
+        },
+        $inc: {
+          montant_retours: versDecimal(decimal.soustraire('0', impact)),
+          montant_recupere: versDecimal(decimal.soustraire('0', recupere)),
+        },
+      }, { session });
+      await stockService.contrepasserOrigine({ type: 'retour_fournisseur', id: retourId }, motif, contexte, session);
       await journalOperationService.enregistrer({
         utilisateur_id: contexte.utilisateur_id, action: 'modification', collection: 'achats', document_id: id,
       }, session);

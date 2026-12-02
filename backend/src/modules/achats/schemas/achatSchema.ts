@@ -62,6 +62,8 @@ export const achatSchema = new Schema(
           lignes: [{ _id: false, ligne_id: Schema.Types.ObjectId, quantite: Schema.Types.Decimal128 }],
           remboursement: { _id: false, montant: Schema.Types.Decimal128, mode: String, date: Date },
           annule: { type: Boolean, default: false },
+          annule_at: Date,
+          motif_annulation: String,
         },
       ],
       default: [],

@@ -73,9 +73,11 @@ Constats :
 
 - Journal : phrases générées par action et par type de document dans la liste et la fiche. Les anciens événements sont couverts. Deux tests API ciblés réussis sur la base V2 de tests.
 
+- **Retours fournisseurs (2 déc. 2026).** Les nouveaux avoirs et remboursements sont enregistrés dans `avoirs` et `paiements` pendant la transaction de retour. La fiche Achat affiche la référence et permet d’annuler le retour. Le rapport Argent reprend les remboursements reçus depuis le registre des paiements. La migration 005 conserve les identifiants et les affectations historiques, sans réécrire les achats ni les mouvements de stock. Simulation, insertion et rejeu vérifiés sur une base V2 éphémère. La simulation sur `riz_de_niono_v2_dev` n’a trouvé aucun avoir ni remboursement historique à reprendre.
+
 ## Reste à faire
 
-- Achats : annulation contrôlée des retours et mise en conformité des avoirs et remboursements fournisseurs avec les registres prévus au §5. La fiche achat permet déjà d’utiliser un avoir sur un autre achat du même fournisseur.
+- Achats : vérifier de bout en bout l’annulation des retours et le rapprochement du rapport Argent avec le registre des remboursements. Le remboursement ultérieur d’un avoir fournisseur reste à relier au registre des paiements.
 - Modèles de rôles modifiables pour les fonctions métier.
 - Tests d'intégration des nouveaux parcours et non-régression complète. Les scénarios de commercialisation ont été alignés sur les réservations et la modification avant livraison. Vérification globale en cours.
 - Rejouer les suites Achats et Inventaires/Dépenses après les corrections du test de visibilité des achats sans site et de l'ordre de validation des dépenses de production. Les tests ciblés ajoutés après la première exécution ont réussi.
@@ -87,4 +89,4 @@ Constats :
 
 ## Blocages
 
-- Arbitrage en attente sur la reprise des avoirs et remboursements fournisseurs historiques, actuellement enregistrés dans les achats. Personal Pilot est écarté à la demande de l’utilisateur.
+- Arbitrage validé pour la reprise des avoirs et remboursements fournisseurs historiques dans les registres.
