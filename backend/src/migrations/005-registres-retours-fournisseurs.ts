@@ -3,6 +3,11 @@ import type { ContexteMigration, Migration } from '../database/migrations/execut
 import { decimal, versDecimal } from '../database/decimalMongo.js';
 import type { DocumentAchat } from '../modules/achats/models/achatModel.js';
 
+type UtilisationHistorique = NonNullable<DocumentAchat['avoirs_utilises']>[number] & {
+  achat_id: DocumentAchat['_id'];
+  annulee: boolean;
+};
+
 const montant = (valeur: { toString(): string } | null | undefined) => valeur?.toString() ?? '0';
 
 async function reprendre({ db, simulation }: ContexteMigration, verifier = false) {
@@ -26,7 +31,7 @@ async function reprendre({ db, simulation }: ContexteMigration, verifier = false
         migre_de: { collection: 'achats', id: achat._id, retour_id: retour.retour_id },
       };
       if (retour.traitement === 'avoir' && decimal.comparer(montant(retour.avoir), '0') > 0) {
-        const utilisations = [];
+        const utilisations: UtilisationHistorique[] = [];
         for await (const cible of achats.find({ avoirs_utilises: { $elemMatch: {
           achat_source_id: achat._id, retour_id: retour.retour_id,
         } } })) {
@@ -54,7 +59,7 @@ async function reprendre({ db, simulation }: ContexteMigration, verifier = false
           if (!enregistre || decimal.comparer(montant(enregistre.montant_initial), montant(retour.avoir)) !== 0 ||
               decimal.comparer(montant(enregistre.montant_utilise), utilise) !== 0 || enregistre.statut !== document.statut ||
               enregistre.utilisations.length !== utilisations.length) throw new Error(`Avoir non repris : ${retour.retour_id}`);
-          const lignes = new Map<string, typeof utilisations[number]>(enregistre.utilisations.map((u: typeof utilisations[number]) => [String(u.utilisation_id), u]));
+          const lignes = new Map<string, UtilisationHistorique>(enregistre.utilisations.map((u: UtilisationHistorique) => [String(u.utilisation_id), u]));
           for (const utilisation of utilisations) {
             const reprise = lignes.get(String(utilisation.utilisation_id));
             if (!reprise || String(reprise.achat_id) !== String(utilisation.achat_id) ||
