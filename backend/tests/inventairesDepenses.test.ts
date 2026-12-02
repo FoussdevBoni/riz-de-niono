@@ -288,6 +288,28 @@ it('A3 enregistre une dépense générale et applique le périmètre', async () 
   attendu(await appel('POST', `/depenses/${depense._id}/validation`, jetonAdmin), 200);
 });
 
+it('V2 règle une dépense par plusieurs paiements sans double comptage', async () => {
+  const type = attendu(await appel('POST', '/types-depenses', jetonAdmin, { code: `${prefixe}-PAY`, nom: 'Frais payés en plusieurs fois' }), 201).corps;
+  const depense = attendu(await appel('POST', '/depenses', jetonAdmin, {
+    type_depense_id: type._id, date_depense: '2026-07-10', montant: '1000', libelle: `${prefixe} Paiement partiel`,
+  }), 201).corps;
+  const base = `/depenses/${depense._id}`;
+  const premier = { cle_idempotence: 'paiement-1', montant: '300', mode: 'especes', date: '2026-07-10' };
+  attendu(await appel('POST', `${base}/paiements`, jetonAdmin, premier), 409);
+  attendu(await appel('POST', `${base}/validation`, jetonAdmin), 200);
+  const partiel = attendu(await appel('POST', `${base}/paiements`, jetonAdmin, premier), 200).corps;
+  assert.equal(partiel.statut_paiement, 'partiel');
+  assert.equal(attendu(await appel('POST', `${base}/paiements`, jetonAdmin, premier), 200).corps.paiements.length, 1);
+  attendu(await appel('POST', `${base}/paiements`, jetonAdmin, { ...premier, cle_idempotence: 'trop', montant: '800' }), 409);
+  const payee = attendu(await appel('POST', `${base}/paiements`, jetonAdmin, { ...premier, cle_idempotence: 'paiement-2', montant: '700' }), 200).corps;
+  assert.equal(payee.statut_paiement, 'paye');
+  assert.equal(payee.montant_paye, '1000');
+  attendu(await appel('POST', `${base}/annulation`, jetonAdmin, { motif: 'Annulation refusée' }), 409);
+  const annule = attendu(await appel('POST', `${base}/paiements/${partiel.paiements[0]._id}/annulation`, jetonAdmin, { motif: 'Saisie en double' }), 200).corps;
+  assert.equal(annule.montant_paye, '700');
+  assert.equal(annule.statut_paiement, 'partiel');
+});
+
 describe('Dépenses', () => {
   const depenseProduction = (corps: Record<string, unknown> = {}) => ({
     activite: 'production', type_depense_id: ref.typeCarburant, date_depense: '2026-07-10', montant: '25000',

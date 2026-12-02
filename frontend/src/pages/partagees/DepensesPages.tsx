@@ -1,3 +1,4 @@
+import { PaiementsDepense } from '../../modules/depenses/components/PaiementsDepense';
 import ActionGroupee from '../../components/ActionGroupee';
 import { actionTransactionAutorisee, optionsTransaction, useActionListe } from '../../components/ActionsTransaction';
 import { ActionsFiche } from '../../components/MenuModal';
@@ -312,6 +313,7 @@ export function DepensePage() {
                 ['Motif d’annulation', fiche.motif_annulation],
               ]}
             />
+            <PaiementsDepense depense={fiche} peutValider={peutValider} onChange={requete.recharger} />
             <JustificatifDepense
               depense={fiche}
               peutSaisir={peutSaisir}

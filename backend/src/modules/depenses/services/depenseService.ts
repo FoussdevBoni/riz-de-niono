@@ -1,3 +1,5 @@
+import { Types, type ClientSession } from 'mongoose';
+import type { ModePaiement } from '../../reglements-fournisseurs/services/reglementFournisseurService.js';
 import { couvreActivite, couvreSiteOperation } from '../../authentification/services/authentificationService.js';
 import { decimal, depuisDecimal, versDecimal, versObjectIds } from '../../../database/decimalMongo.js';
 import { STATUTS_OPERATION, type StatutOperation } from '../../../database/operationValidableSchema.js';
@@ -36,6 +38,9 @@ export interface DepensePublique {
   type_depense_id: string;
   date_depense: Date;
   montant: string;
+  montant_paye: string | null;
+  statut_paiement: 'non_renseigne' | 'a_payer' | 'partiel' | 'paye';
+  paiements: { _id: string; date: Date; montant: string; mode: string; annule_at?: Date; motif_annulation?: string }[];
   libelle: string;
   site_id: string | null;
   campagne_id: string | null;
@@ -69,12 +74,20 @@ const DOSSIER_JUSTIFICATIFS = 'depenses';
 
 function formater(depense: DocumentDepense): DepensePublique {
   const justificatif = depense.justificatif;
+  const paye = depuisDecimal(depense.montant_paye);
+  const montant = decimal.normaliser(depuisDecimal(depense.montant)!);
   return {
     _id: String(depense._id),
     activite: depense.activite ?? null,
     type_depense_id: String(depense.type_depense_id),
     date_depense: depense.date_depense,
-    montant: decimal.normaliser(depuisDecimal(depense.montant)!),
+    montant,
+    montant_paye: paye,
+    statut_paiement: paye === null ? 'non_renseigne' : decimal.comparer(paye, '0') === 0 ? 'a_payer' : decimal.comparer(paye, montant) < 0 ? 'partiel' : 'paye',
+    paiements: (depense.paiements ?? []).map((paiement) => ({
+      _id: String(paiement.paiement_id), date: paiement.date, montant: depuisDecimal(paiement.montant)!,
+      mode: paiement.mode, annule_at: paiement.annule_at, motif_annulation: paiement.motif_annulation,
+    })),
     libelle: depense.libelle,
     site_id: versChaine(depense.site_id),
     campagne_id: versChaine(depense.campagne_id),
@@ -103,8 +116,8 @@ function formater(depense: DocumentDepense): DepensePublique {
 }
 
 /** Dépense visible : activité du périmètre et, en production, site couvert ; sinon 404. */
-async function trouverVisible(contexte: ContexteSession, id: string): Promise<DocumentDepense> {
-  const depense = await DepenseModel.findById(id).lean<DocumentDepense>();
+async function trouverVisible(contexte: ContexteSession, id: string, session?: ClientSession): Promise<DocumentDepense> {
+  const depense = await DepenseModel.findById(id, null, { session }).lean<DocumentDepense>();
   const visible =
     depense &&
     couvreActivite(contexte, depense.activite) &&
@@ -228,7 +241,7 @@ export const depenseService = {
     };
     await verifierSaisie(contexte, depense);
     const id = await executerTransaction(async (session) => {
-      const [cree] = await DepenseModel.create([{ ...depense, montant: versDecimal(depense.montant), statut: 'brouillon' }], { session });
+      const [cree] = await DepenseModel.create([{ ...depense, montant: versDecimal(depense.montant), montant_paye: versDecimal('0'), statut: 'brouillon' }], { session });
       await journalOperationService.enregistrer(
         { utilisateur_id: contexte.utilisateur_id, action: 'creation', collection: 'depenses', document_id: String(cree._id) },
         session,
@@ -294,13 +307,63 @@ export const depenseService = {
   },
 
   /** Annule un brouillon ou une dépense validée (motif obligatoire) ; elle reste dans l'historique et sort des totaux. */
+  async payer(contexte: ContexteSession, id: string, donnees: { cle: string; montant: string; mode: ModePaiement; date: Date }): Promise<DepensePublique> {
+    await executerTransaction(async (session) => {
+      const depense = await trouverVisible(contexte, id, session);
+      if (depense.statut !== 'validee') throw erreurs.conflit('depense_non_validee', 'Validez la dépense avant de la payer.');
+      const precedent = depense.paiements?.find((paiement) => paiement.cle === donnees.cle);
+      if (precedent) {
+        if (decimal.comparer(depuisDecimal(precedent.montant)!, donnees.montant) !== 0 ||
+          precedent.mode !== donnees.mode || precedent.date.getTime() !== donnees.date.getTime()) {
+          throw erreurs.conflit('cle_idempotence_reutilisee', 'Cette clé correspond à un autre paiement.');
+        }
+        return;
+      }
+      const cumul = decimal.additionner(depuisDecimal(depense.montant_paye) ?? '0', donnees.montant);
+      if (decimal.comparer(donnees.montant, '0') <= 0 || decimal.comparer(cumul, depuisDecimal(depense.montant)!) > 0) {
+        throw erreurs.conflit('montant_superieur_au_solde', 'Le paiement dépasse le montant restant à payer.');
+      }
+      await DepenseModel.updateOne({ _id: id, statut: 'validee' }, {
+        $set: { montant_paye: versDecimal(cumul) },
+        $push: { paiements: { ...donnees, paiement_id: new Types.ObjectId(), montant: versDecimal(donnees.montant) } },
+      }, { session });
+      await journalOperationService.enregistrer({
+        utilisateur_id: contexte.utilisateur_id, action: 'modification', collection: 'depenses', document_id: id,
+      }, session);
+    });
+    return depenseService.consulter(contexte, id);
+  },
+
+  async annulerPaiement(contexte: ContexteSession, id: string, paiementId: string, motif: string): Promise<DepensePublique> {
+    await executerTransaction(async (session) => {
+      const depense = await trouverVisible(contexte, id, session);
+      const paiement = depense.paiements?.find((element) => String(element.paiement_id) === paiementId);
+      if (!paiement) throw erreurs.ressourceIntrouvable('Paiement introuvable.');
+      if (paiement.annule_at) return;
+      const cumul = decimal.soustraire(depuisDecimal(depense.montant_paye) ?? '0', depuisDecimal(paiement.montant)!);
+      await DepenseModel.updateOne({ _id: id, 'paiements.paiement_id': paiementId }, {
+        $set: {
+          montant_paye: versDecimal(cumul), 'paiements.$.annule_at': new Date(),
+          'paiements.$.annule_par_id': contexte.utilisateur_id, 'paiements.$.motif_annulation': motif,
+        },
+      }, { session });
+      await journalOperationService.enregistrer({
+        utilisateur_id: contexte.utilisateur_id, action: 'modification', collection: 'depenses', document_id: id,
+      }, session);
+    });
+    return depenseService.consulter(contexte, id);
+  },
+
   async annuler(contexte: ContexteSession, id: string, motif: string): Promise<DepensePublique> {
     const depense = await trouverVisible(contexte, id);
     if (depense.statut === 'annulee') return formater(depense);
+    if (decimal.comparer(depuisDecimal(depense.montant_paye) ?? '0', '0') > 0) {
+      throw erreurs.conflit('depense_payee', 'Annulez les paiements avant d’annuler la dépense.');
+    }
     await verifierCampagneModifiable(depense);
     await executerTransaction(async (session) => {
       const reservation = await DepenseModel.updateOne(
-        { _id: id, statut: depense.statut },
+        { _id: id, statut: depense.statut, $or: [{ montant_paye: { $exists: false } }, { montant_paye: versDecimal('0') }] },
         { $set: { statut: 'annulee', motif_annulation: motif, annulee_at: new Date(), annulee_par_id: contexte.utilisateur_id } },
         { session },
       );

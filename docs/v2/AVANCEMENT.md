@@ -45,13 +45,15 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 - Administration intégrée : édition, aperçu et historique des pages et actualités, brouillon distinct, publication avec contrôle de révision, catalogue et formats depuis la fiche produit, médiathèque publique séparée, messages et notifications internes. Devis publics et manuels accessibles dans Ventes, avec notes, prix et conversion en commande.
 - Tests V2 réussis pour les contenus publiés, la projection du catalogue, les devis et messages publics et leur reprise sans doublon. Migration 004 appliquée sur dev et tests après sauvegarde et contrôle des empreintes. Elle complète le rôle administrateur ; les autres rôles restent configurables depuis l’interface existante.
 
+- Dépenses : paiements successifs et annulation tracée depuis la fiche. La dépense et ses règlements sont distincts. Les anciens dossiers sans paiement saisi restent « Non renseigné ». Le test V2 vérifie le cumul, le dépassement, la reprise et la contre-écriture.
+
 ## Reste à faire
 
 - Achats : annulation contrôlée des retours, utilisation des avoirs fournisseurs sur d’autres achats, création rapide du fournisseur et dates prévues.
 - Modèles de rôles modifiables pour les fonctions métier.
 - Tests d'intégration des nouveaux parcours et non-régression complète. La suite commercialisation échoue dès l'ancienne attente de refus de modification après expédition, alors que la V2 autorise la modification avant livraison. Plusieurs assertions suivantes dépendent de la vente que ce test aurait dû créer. Reprendre cette suite avec des scénarios indépendants pour les réservations, les livraisons, les paiements et les avoirs.
 - Rejouer les suites Achats et Inventaires/Dépenses après les corrections du test de visibilité des achats sans site et de l'ordre de validation des dépenses de production. Les tests ciblés ajoutés après la première exécution ont réussi.
-- Dépenses payées en plusieurs fois, opérations agricoles sans campagne + rattachement, transformation enrichie (plusieurs sorties, mise en sacs, frais), valorisation des récoltes et régularisations, rapports.
+- Dépenses : paiement en saisie unique et consolidation des flux dans les rapports. Opérations agricoles sans campagne + rattachement, transformation enrichie (plusieurs sorties, mise en sacs, frais), valorisation des récoltes et régularisations, rapports.
 - Transverses : notifications, recherche globale, documents PDF, journal lisible, modèles de droits.
 - Site web : apparence configurable, authentification et URL signées pour les justificatifs privés historiques, notifications e-mail, tests de téléversement et validation complète dans le navigateur.
 - Frontend de gestion : indicateurs et actions rapides transverses, autres formulaires combinés, pages des nouveaux modules, administration du site.

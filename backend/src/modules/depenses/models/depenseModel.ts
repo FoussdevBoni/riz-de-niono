@@ -21,6 +21,16 @@ export interface DocumentDepense {
   type_depense_id: Types.ObjectId;
   date_depense: Date;
   montant: Types.Decimal128;
+  montant_paye?: Types.Decimal128;
+  paiements?: {
+    paiement_id: Types.ObjectId;
+    cle: string;
+    date: Date;
+    montant: Types.Decimal128;
+    mode: string;
+    annule_at?: Date;
+    motif_annulation?: string;
+  }[];
   libelle: string;
   site_id: Types.ObjectId | null;
   campagne_id: Types.ObjectId | null;

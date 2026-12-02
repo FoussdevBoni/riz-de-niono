@@ -18,6 +18,9 @@ export interface Depense {
   type_depense_id: string;
   date_depense: string;
   montant: string;
+  montant_paye: string | null;
+  statut_paiement: 'non_renseigne' | 'a_payer' | 'partiel' | 'paye';
+  paiements: { _id: string; date: string; montant: string; mode: string; annule_at?: string; motif_annulation?: string }[];
   libelle: string;
   site_id: string | null;
   campagne_id: string | null;

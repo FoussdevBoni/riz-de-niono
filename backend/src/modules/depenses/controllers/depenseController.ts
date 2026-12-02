@@ -1,3 +1,4 @@
+import { MODES_PAIEMENT } from '../../reglements-fournisseurs/services/reglementFournisseurService.js';
 import type { NextFunction, Request, Response } from 'express';
 
 import { erreurs } from '../../../http/erreurs/erreurApplication.js';
@@ -76,6 +77,21 @@ export const depenseController = {
 
   async valider(requete: Request, reponse: Response) {
     reponse.json(await depenseService.valider(lireSession(reponse), lireIdentifiant(requete.params.id)));
+  },
+
+  async payer(requete: Request, reponse: Response) {
+    const corps = lireCorps(requete.body);
+    reponse.json(await depenseService.payer(lireSession(reponse), lireIdentifiant(requete.params.id), {
+      cle: obligatoire(lireChaine(corps, 'cle_idempotence', { max: 100 }), 'cle_idempotence'),
+      montant: obligatoire(lireQuantite(corps, 'montant'), 'montant'),
+      mode: obligatoire(lireFiltreValeur(corps, 'mode', MODES_PAIEMENT), 'mode'),
+      date: obligatoire(lireDate(corps, 'date'), 'date'),
+    }));
+  },
+
+  async annulerPaiement(requete: Request, reponse: Response) {
+    reponse.json(await depenseService.annulerPaiement(lireSession(reponse), lireIdentifiant(requete.params.id),
+      lireIdentifiant(requete.params.paiementId), lireMotif(requete.body)));
   },
 
   async annuler(requete: Request, reponse: Response) {

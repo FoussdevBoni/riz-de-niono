@@ -19,6 +19,8 @@ depenseRoutes.post('/', exigerPermission('depenses', 'saisie'), depenseControlle
 depenseRoutes.get('/:id', exigerPermission('depenses', 'consultation'), depenseController.consulter);
 depenseRoutes.patch('/:id', exigerPermission('depenses', 'saisie'), depenseController.modifier);
 depenseRoutes.post('/:id/validation', exigerPermission('depenses', 'validation'), depenseController.valider);
+depenseRoutes.post('/:id/paiements', exigerPermission('depenses', 'validation'), depenseController.payer);
+depenseRoutes.post('/:id/paiements/:paiementId/annulation', exigerPermission('depenses', 'validation'), depenseController.annulerPaiement);
 depenseRoutes.post('/:id/annulation', exigerPermission('depenses', 'validation'), depenseController.annuler);
 // Justificatif : droits et statut contrôlés avant la lecture des octets (express.raw limité à cette route).
 depenseRoutes.put(

@@ -25,6 +25,18 @@ export const depenseSchema = new Schema(
     date_depense: { type: Date, required: true },
     /** Montant en FCFA. */
     montant: { type: Schema.Types.Decimal128, required: true },
+    montant_paye: { type: Schema.Types.Decimal128 },
+    paiements: { type: [{
+      _id: false,
+      paiement_id: Schema.Types.ObjectId,
+      cle: String,
+      date: Date,
+      montant: Schema.Types.Decimal128,
+      mode: String,
+      annule_at: Date,
+      annule_par_id: Schema.Types.ObjectId,
+      motif_annulation: String,
+    }], default: [] },
     libelle: { type: String, required: true, trim: true },
     site_id: { type: Schema.Types.ObjectId, default: null },
     campagne_id: { type: Schema.Types.ObjectId, default: null },
