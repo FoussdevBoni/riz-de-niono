@@ -35,3 +35,6 @@ footer{background:var(--clair);border-top:1px solid var(--ligne);margin-top:2rem
 @media(max-width:48rem){.barre{align-items:flex-start}.barre nav{order:3;width:100%}.contact{grid-template-columns:1fr}.largeur{width:calc(100% - 2rem)}}
 @media(max-width:30rem){.deux,.ligne-article{grid-template-columns:1fr}.ligne-article{border-bottom:1px solid var(--ligne);padding-bottom:.7rem}}
 .image-produit{display:block;width:100%;max-height:23rem;object-fit:cover;border-radius:.28rem;margin-bottom:.8rem}
+
+.entete{border-top:4px solid var(--accent,var(--vert))}
+.marque{display:flex;align-items:center;gap:.55rem}.marque img{width:auto;max-width:4rem;height:2.4rem;object-fit:contain}

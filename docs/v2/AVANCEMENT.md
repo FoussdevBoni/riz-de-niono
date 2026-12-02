@@ -41,7 +41,7 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 
 - Navigation commune dans le menu existant et tableau de bord à l’accueil. Les anciennes URL de tableau de bord redirigent vers la vue filtrée correspondante.
 
-- Site public dans `site-web/` (Node 22, `npm start`, `SITE_API_URL` vers l’API V2). Pages et actualités rendues côté serveur, catalogue, recherche et catégories, devis multiarticles, contact, collaboration, sitemap et robots. Navigation et ajout de ligne du devis vérifiés dans le navigateur en local.
+- Site public React/Vite dans `site-web/`, avec panier de devis en localStorage, rendu HTML au build, sitemap et hébergement statique Firebase. Le catalogue consulte l’API publique à l’ouverture de la page. Selon l’arbitrage validé, le HTML indexable est régénéré lors du prochain build contrôlé. Pour le build, `SITE_API_URL` désigne l’API publique, `VITE_SITE_API_URL` son adresse pour le navigateur et `SITE_URL` l’origine du site. Aucun déploiement effectué.
 - Administration intégrée : édition, aperçu et historique des pages et actualités, brouillon distinct, publication avec contrôle de révision, catalogue et formats depuis la fiche produit, médiathèque publique séparée, messages et notifications internes. Devis publics et manuels accessibles dans Ventes, avec notes, prix et conversion en commande.
 - Tests V2 réussis pour les contenus publiés, la projection du catalogue, les devis et messages publics et leur reprise sans doublon. Migration 004 appliquée sur dev et tests après sauvegarde et contrôle des empreintes. Elle complète le rôle administrateur ; les autres rôles restent configurables depuis l’interface existante.
 
@@ -81,7 +81,7 @@ Constats :
 - Rejouer les suites Achats et Inventaires/Dépenses après les corrections du test de visibilité des achats sans site et de l'ordre de validation des dépenses de production. Les tests ciblés ajoutés après la première exécution ont réussi.
 - Dépenses : paiement en saisie unique et consolidation des flux dans les rapports. Valorisation provisoire des récoltes et régularisations propagées (lot 7) ; vérifier la transformation enrichie.
 - Transverses : documents PDF, modèles de droits, alertes (stock bas, livraisons et réceptions en retard) en notifications.
-- Site web : apparence configurable, authentification et URL signées pour les justificatifs privés historiques, notifications e-mail, tests de téléversement et validation complète dans le navigateur.
+- Site web : authentification et URL signées pour les justificatifs privés historiques, notifications e-mail, tests de téléversement et validation complète dans le navigateur.
 - Frontend de gestion : création rapide de produit dans les formulaires.
 - Vérification globale, navigateur, build, push.
 
