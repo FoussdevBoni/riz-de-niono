@@ -192,20 +192,7 @@ export function filtrerSections(profil: Profil | null, sections: SectionMenu[]):
     .filter((section) => section.entrees.length > 0);
 }
 
-/**
- * Page d'entrée : le tableau de bord du premier espace autorisé, sinon la première page accessible
- * d'un espace, sinon l'administration, sinon le profil.
- */
-export function destinationAccueil(profil: Profil | null): string {
-  const espaces = espacesAutorises(profil);
-  for (const espace of espaces) {
-    const tableau = espace.sections[0]!.entrees.find((entree) => entree.chemin === CHEMIN_TABLEAU_DE_BORD)!;
-    if (possedePermission(profil, tableau.module)) return `/${espace.code}/${CHEMIN_TABLEAU_DE_BORD}`;
-  }
-  for (const espace of espaces) {
-    const premiere = filtrerSections(profil, espace.sections)[0]?.entrees[0];
-    if (premiere) return `/${espace.code}/${premiere.chemin}`;
-  }
-  const administration = filtrerSections(profil, [menuAdministration])[0]?.entrees[0];
-  return administration ? `/administration/${administration.chemin}` : '/profil';
+/** Page d'entrée commune après connexion. */
+export function destinationAccueil(): string {
+  return '/';
 }

@@ -35,8 +35,8 @@ export function ConnexionPage() {
     setErreur(null);
     setEnvoi(true);
     try {
-      const profil = await connecter(email.trim(), motDePasse);
-      navigate(depuis && depuis !== '/connexion' ? depuis : destinationAccueil(profil), { replace: true });
+      await connecter(email.trim(), motDePasse);
+      navigate(depuis && depuis !== '/connexion' ? depuis : destinationAccueil(), { replace: true });
     } catch (cause) {
       setErreur(messageErreur(cause, 'Connexion impossible.'));
     } finally {

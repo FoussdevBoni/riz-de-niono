@@ -6,7 +6,7 @@ import { destinationAccueil } from './menusNavigation';
 
 /** Pages publiques (connexion, mot de passe oublié) : un utilisateur connecté est renvoyé vers son espace. */
 export function RoutePublique() {
-  const { etat, profil } = useSession();
+  const { etat } = useSession();
   if (etat === 'chargement') {
     return (
       <div className="ecran-centre">
@@ -14,6 +14,6 @@ export function RoutePublique() {
       </div>
     );
   }
-  if (etat === 'connecte') return <Navigate to={destinationAccueil(profil)} replace />;
+  if (etat === 'connecte') return <Navigate to={destinationAccueil()} replace />;
   return <Outlet />;
 }

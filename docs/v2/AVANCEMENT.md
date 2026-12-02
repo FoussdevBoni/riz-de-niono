@@ -39,6 +39,8 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 - Achat combiné depuis le formulaire existant : brouillon en option, validation, réception totale ou partielle et règlement dans une même transaction. Tests V2 réussis sur la reprise idempotente et l’annulation complète en cas de dépassement du solde.
 - Retours fournisseurs depuis la fiche : quantités plafonnées au reçu, sorties au CMP par format, historique, incidence sur le solde et traçabilité du remboursement ou de l’avoir. Test V2 réussi pour un retour sur achat réglé et sa reprise sans double remboursement.
 
+- Navigation commune dans le menu existant et tableau de bord à l’accueil. Les anciennes URL de tableau de bord redirigent vers la vue filtrée correspondante.
+
 ## Reste à faire
 
 - Achats : annulation contrôlée des retours, utilisation des avoirs fournisseurs sur d’autres achats, création rapide du fournisseur et dates prévues.
@@ -48,7 +50,7 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 - Dépenses payées en plusieurs fois, opérations agricoles sans campagne + rattachement, transformation enrichie (plusieurs sorties, mise en sacs, frais), valorisation des récoltes et régularisations, rapports.
 - Transverses : notifications, recherche globale, documents PDF, journal lisible, modèles de droits.
 - Site web : CMS, médias, messages, API publique `/api/v1/site`, frontend `site-web/`.
-- Frontend de gestion : navigation unifiée, accueil global, formulaires combinés, pages des nouveaux modules, administration du site.
+- Frontend de gestion : indicateurs et actions rapides transverses, autres formulaires combinés, pages des nouveaux modules, administration du site.
 - Vérification globale, navigateur, build, push.
 
 ## Blocages

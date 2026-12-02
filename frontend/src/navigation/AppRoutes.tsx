@@ -1,6 +1,6 @@
 import { ModaleEdition } from '../components/ModaleEdition';
 import type { ComponentType } from 'react';
-import { createBrowserRouter, Outlet, RouterProvider, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, type RouteObject } from 'react-router';
 
 import { EspaceTravailLayout } from '../layouts/EspaceTravailLayout';
 import { PublicLayout } from '../layouts/PublicLayout';
@@ -15,7 +15,6 @@ import { EncaissementModifierPage, EncaissementNouveauPage, EncaissementPage, En
 import { RetourClientModifierPage, RetourClientNouveauPage, RetourClientPage, RetoursClientsPage } from '../pages/partagees/RetoursClientsPages';
 import { VentePage } from '../pages/partagees/VentePage';
 import { VenteModifierPage, VenteNouveauPage, VentesPage } from '../pages/partagees/VentesPages';
-import { TableauDeBordCommercialisationPage } from '../pages/commercialisation/TableauDeBordCommercialisationPage';
 import { JournalOperationPage, JournalOperationsPage } from '../pages/administration/JournalOperationsPages';
 import { ParametresEntrepriseModifierPage, ParametresEntreprisePage } from '../pages/administration/ParametresEntreprisePages';
 import { RoleModifierPage, RoleNouveauPage, RolePage, RolesPage } from '../pages/administration/RolesPages';
@@ -73,13 +72,12 @@ import { SiteProductionModifierPage } from '../pages/production/SiteProductionMo
 import { SiteProductionNouveauPage } from '../pages/production/SiteProductionNouveauPage';
 import { SiteProductionPage } from '../pages/production/SiteProductionPage';
 import { SitesProductionPage } from '../pages/production/SitesProductionPage';
-import { TableauDeBordProductionPage } from '../pages/production/TableauDeBordProductionPage';
 import { ProfilModifierPage } from '../pages/profil/ProfilModifierPage';
 import { ProfilMotDePassePage } from '../pages/profil/ProfilMotDePassePage';
 import { ProfilPage } from '../pages/profil/ProfilPage';
 import { AccesRefusePage } from '../pages/systeme/AccesRefusePage';
 import { AccueilEspacePage } from '../pages/systeme/AccueilEspacePage';
-import { AccueilRedirectionPage } from '../pages/systeme/AccueilRedirectionPage';
+import { TableauDeBordPage } from '../pages/systeme/TableauDeBordPage';
 import { PageEnPreparationPage } from '../pages/systeme/PageEnPreparationPage';
 import { PageIntrouvablePage } from '../pages/systeme/PageIntrouvablePage';
 import { OperationTransformationPage } from '../pages/transformation/OperationTransformationPage';
@@ -94,7 +92,6 @@ import {
   UniteTransformationPage,
   UnitesTransformationPage,
 } from '../pages/transformation/UnitesTransformationPages';
-import { TableauDeBordTransformationPage } from '../pages/transformation/TableauDeBordTransformationPage';
 import { achatsEtDepenses, CHEMIN_TABLEAU_DE_BORD, espacesActivites, menuAdministration, type EntreeMenu } from './menusNavigation';
 import { RouteAutorisee } from './RouteAutorisee';
 import { RouteConnectee } from './RouteConnectee';
@@ -125,9 +122,9 @@ const PAGES_ESPACES: Record<string, PagesModule> = {
   '/administration/roles': { liste: RolesPage, nouveau: RoleNouveauPage, fiche: RolePage, modifier: RoleModifierPage, actionEcriture: 'administration' },
   '/administration/journal-operations': { liste: JournalOperationsPage, fiche: JournalOperationPage },
   '/administration/parametres-entreprise': { liste: ParametresEntreprisePage, edition: ParametresEntrepriseModifierPage, actionEcriture: 'administration' },
-  [`/production/${CHEMIN_TABLEAU_DE_BORD}`]: { liste: TableauDeBordProductionPage },
-  [`/transformation/${CHEMIN_TABLEAU_DE_BORD}`]: { liste: TableauDeBordTransformationPage },
-  [`/commercialisation/${CHEMIN_TABLEAU_DE_BORD}`]: { liste: TableauDeBordCommercialisationPage },
+  [`/production/${CHEMIN_TABLEAU_DE_BORD}`]: { liste: () => <Navigate to="/?activite=production" replace /> },
+  [`/transformation/${CHEMIN_TABLEAU_DE_BORD}`]: { liste: () => <Navigate to="/?activite=transformation" replace /> },
+  [`/commercialisation/${CHEMIN_TABLEAU_DE_BORD}`]: { liste: () => <Navigate to="/?activite=commercialisation" replace /> },
   '/commercialisation/commandes-clients': {
     liste: CommandesClientsPage,
     nouveau: CommandeClientNouveauPage,
@@ -293,7 +290,7 @@ const routeur = createBrowserRouter([
           {
             element: <EspaceTravailLayout />,
             children: [
-              { path: '/', element: <AccueilRedirectionPage /> },
+              { path: '/', element: <TableauDeBordPage /> },
               { path: '/403', element: <AccesRefusePage /> },
               { path: '/profil', element: <ProfilPage /> },
               { path: '/profil/modifier', element: <ProfilModifierPage /> },

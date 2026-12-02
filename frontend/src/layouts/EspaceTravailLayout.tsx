@@ -26,7 +26,6 @@ import {
   ShoppingBasket,
   ShoppingCart,
   Sprout,
-  Store,
   Tags,
   Tractor,
   Truck,
@@ -81,23 +80,11 @@ const ICONES: Record<string, LucideIcon> = {
   'ventes': ShoppingCart,
 };
 
-const ICONES_ACTIVITES: Record<Activite, LucideIcon> = {
-  production: Sprout,
-  transformation: Factory,
-  commercialisation: Store,
-};
-
 /** Destinations de la barre inférieure mobile, par ordre de priorité. */
 const PRINCIPAUX: Record<Activite, string[]> = {
   production: ['tableau-de-bord', 'operations-agricoles', 'productions'],
   transformation: ['tableau-de-bord', 'operations-transformation', 'stock'],
   commercialisation: ['tableau-de-bord', 'commandes-clients', 'ventes'],
-};
-
-const LIBELLES_ACTIVITES_COURTS: Record<Activite, string> = {
-  production: 'Production',
-  transformation: 'Transfo.',
-  commercialisation: 'Commerce',
 };
 
 const LIBELLES_COURTS: Record<string, string> = {
@@ -165,13 +152,13 @@ export function EspaceTravailLayout() {
   const general = profil?.perimetre_general ? filtrerSections(profil, [{ ...achatsEtDepenses, titre: 'Opérations générales' }]) : [];
   const sections = espace ? filtrerSections(profil, espace.sections) : dansAdministration ? administration : dansGeneral ? general : [];
   const base = espace ? `/${espace.code}` : dansGeneral ? '/general' : '/administration';
-  const entrees = sections.flatMap((section) => section.entrees);
+  const entrees = sections.flatMap((section) => section.entrees).filter(({ chemin }) => chemin !== 'tableau-de-bord');
 
   const priorites = espace ? PRINCIPAUX[espace.code] : [];
   const raccourcis = priorites
     .flatMap((chemin) => entrees.filter((entree) => entree.chemin === chemin))
     .concat(entrees.filter(({ chemin }) => !priorites.includes(chemin)))
-    .slice(0, 3);
+    .slice(0, 2);
 
   const segment = pathname.split('/')[2];
   const sectionCourante = sections.find((section) => section.entrees.some(({ chemin }) => chemin === segment));
@@ -227,25 +214,25 @@ export function EspaceTravailLayout() {
     definirCompact(!compact);
   }
 
-  function selecteurActivites(variante: 'laterale' | 'panneau') {
-    if (espaces.length < 2 && variante === 'laterale') return null;
-    if (espaces.length === 0) return null;
-
-    return (
-      <nav className={`selecteur-activite selecteur-activite--${variante}`} aria-label="Changer d’activité">
-        {espaces.map(({ code, libelle }) => {
-          const Icone = ICONES_ACTIVITES[code];
-          const actif = espace?.code === code;
-          return (
-            <Link key={code} to={`/${code}`} className="selecteur-activite__option" aria-current={actif ? 'true' : undefined} title={libelle}>
-              <Icone size={17} aria-hidden="true" />
-              <span>{variante === 'laterale' ? LIBELLES_ACTIVITES_COURTS[code] : libelle}</span>
-            </Link>
-          );
-        })}
-      </nav>
-    );
-  }
+  const navigation = (
+    <>
+      {espaces.map((groupe) => {
+        const visibles = filtrerSections(profil, groupe.sections).filter(({ titre }) => titre !== 'Pilotage');
+        if (!visibles.length) return null;
+        return (
+          <details key={groupe.code} className="navigation-section" open={espace?.code === groupe.code || undefined}>
+            <summary className="menu__lien">
+              <ChevronRight size={16} aria-hidden="true" />
+              <span>{groupe.libelle}</span>
+            </summary>
+            {visibles.map((section) => <SectionNavigation key={section.titre} section={section} base={`/${groupe.code}`} />)}
+          </details>
+        );
+      })}
+      {general.map((section) => <SectionNavigation key={section.titre} section={section} base="/general" />)}
+      {administration.map((section) => <SectionNavigation key={section.titre} section={section} base="/administration" />)}
+    </>
+  );
 
   const marque = (
     <Link to="/" className="marque-travail">
@@ -311,10 +298,12 @@ export function EspaceTravailLayout() {
             {compact ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
           </button>
         </div>
-        {selecteurActivites('laterale')}
+
         <nav className="navigation-laterale__liens" aria-label={`Navigation : ${libelleEspace}`}>
-          {sections.map((section) => <SectionNavigation key={section.titre} section={section} base={base} />)}
-          {!dansGeneral && general.map((section) => <SectionNavigation key={section.titre} section={section} base="/general" />)}
+          <NavLink className="menu__lien" to="/" end title="Tableau de bord">
+            <LayoutDashboard aria-hidden="true" size={18} /><span>Tableau de bord</span>
+          </NavLink>
+          {navigation}
         </nav>
         {!dansAdministration && administration.length > 0 && (
           <div className="navigation-laterale__pied">
@@ -361,6 +350,9 @@ export function EspaceTravailLayout() {
       </main>
 
       <nav className="navigation-mobile" aria-label="Navigation principale">
+        <NavLink className="menu__lien" to="/" end aria-label="Tableau de bord">
+          <House aria-hidden="true" size={18} /><span>Accueil</span>
+        </NavLink>
         {raccourcis.map((entree) => <LienNavigation key={entree.chemin} entree={entree} base={base} court />)}
         <button
           type="button"
@@ -383,20 +375,9 @@ export function EspaceTravailLayout() {
             <X size={20} aria-hidden="true" />
           </button>
         </div>
-        {selecteurActivites('panneau')}
+
         <nav className="panneau-plus__liens" aria-label="Autres destinations">
-          {sections.map((section) => {
-            const liens = section.entrees.filter((entree) => !raccourcis.includes(entree));
-            if (!liens.length) return null;
-            return <SectionNavigation key={section.titre} section={{ ...section, entrees: liens }} base={base} />;
-          })}
-          {!dansGeneral && general.map((section) => <SectionNavigation key={section.titre} section={section} base="/general" />)}
-          {!dansAdministration && administration.length > 0 && (
-            <div className="navigation-section">
-              <p className="navigation-section__titre">Compte</p>
-              <Link to="/administration" className="menu__lien"><ShieldCheck size={18} aria-hidden="true" /> <span>Administration</span></Link>
-            </div>
-          )}
+          {navigation}
         </nav>
       </dialog>
     </div>
