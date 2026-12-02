@@ -1,3 +1,4 @@
+import { MODES_PAIEMENT, type ModePaiement } from '../../reglements-fournisseurs/services/reglementFournisseurService.js';
 import { avecNomsProduits } from '../../produits/services/nomsProduitsService.js';
 import type { Request, Response } from 'express';
 
@@ -27,8 +28,35 @@ import {
   STATUTS_OPERATION,
   STATUTS_RECEPTION,
   type DonneesAchat,
+  type EnregistrementAchat,
   type LigneAchatSaisie,
 } from '../services/achatService.js';
+
+function lireEnregistrement(valeur: unknown): EnregistrementAchat | undefined {
+  if (valeur === undefined) return undefined;
+  const donnees = lireCorps(valeur);
+  const reception = donnees.reception === 'tout' ? 'tout' : lireListe(donnees, 'reception')?.map((element) => {
+    const ligne = lireCorps(element);
+    if (typeof ligne.index !== 'number' || !Number.isSafeInteger(ligne.index) || ligne.index < 0) {
+      throw erreurs.donneesInvalides('La ligne à réceptionner est invalide.', { champ: 'reception' });
+    }
+    return { index: ligne.index, quantite: obligatoire(lireQuantite(ligne, 'quantite'), 'quantite') };
+  });
+  const paiement = donnees.paiement === undefined ? undefined : lireCorps(donnees.paiement);
+  const mode = paiement ? obligatoire(lireChaine(paiement, 'mode', { max: 30 }), 'mode') as ModePaiement : undefined;
+  if (mode && !MODES_PAIEMENT.includes(mode)) {
+    throw erreurs.donneesInvalides('Choisissez un mode de règlement valide.', { champ: 'mode' });
+  }
+  return {
+    cle_idempotence: obligatoire(lireChaine(donnees, 'cle_idempotence', { max: 100 }), 'cle_idempotence'),
+    reception,
+    paiement: paiement && mode ? {
+      mode,
+      montant: paiement.montant === 'tout' ? 'tout' : obligatoire(lireQuantite(paiement, 'montant'), 'montant'),
+      date_paiement: lireDate(paiement, 'date_paiement'),
+    } : undefined,
+  };
+}
 
 function lireLignes(donnees: Donnees): LigneAchatSaisie[] | undefined {
   const liste = lireListe(donnees, 'lignes');
@@ -91,7 +119,7 @@ export const achatController = {
       fournisseur_id: obligatoire(donnees.fournisseur_id, 'fournisseur_id'),
       date_achat: obligatoire(donnees.date_achat, 'date_achat'),
       lignes: obligatoire(donnees.lignes, 'lignes'),
-    });
+    }, lireEnregistrement(lireCorps(requete.body).enregistrement));
     reponse.status(201).json(achat);
   },
 
@@ -118,6 +146,25 @@ export const achatController = {
       }),
     };
     reponse.json(await achatService.receptionner(lireSession(reponse), lireIdentifiant(requete.params.id), demande));
+  },
+
+  async retourner(requete: Request, reponse: Response) {
+    const donnees = lireCorps(requete.body);
+    const traitement = obligatoire(lireFiltreValeur(donnees, 'traitement', ['aucun', 'avoir', 'remboursement'] as const), 'traitement');
+    const mode = traitement === 'remboursement'
+      ? obligatoire(lireFiltreValeur(donnees, 'mode', MODES_PAIEMENT), 'mode')
+      : undefined;
+    const lignes = obligatoire(lireListe(donnees, 'lignes'), 'lignes').map((element) => {
+      const ligne = lireCorps(element);
+      return {
+        ligne_id: obligatoire(lireObjectId(ligne, 'ligne_id'), 'ligne_id'),
+        quantite: obligatoire(lireQuantite(ligne, 'quantite'), 'quantite'),
+      };
+    });
+    reponse.json(await achatService.retourner(lireSession(reponse), lireIdentifiant(requete.params.id), {
+      traitement, mode, lignes, motif: lireMotif(requete.body),
+      cle_idempotence: obligatoire(lireChaine(donnees, 'cle_idempotence', { max: 100 }), 'cle_idempotence'),
+    }));
   },
 
   async annuler(requete: Request, reponse: Response) {

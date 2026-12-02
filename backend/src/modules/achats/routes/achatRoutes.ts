@@ -19,4 +19,5 @@ achatRoutes.get('/:id', exigerPermission('achats', 'consultation'), achatControl
 achatRoutes.patch('/:id', exigerPermission('achats', 'saisie'), achatController.modifier);
 achatRoutes.post('/:id/validation', exigerPermission('achats', 'validation'), achatController.valider);
 achatRoutes.post('/:id/reception', exigerPermission('achats', 'validation'), achatController.receptionner);
+achatRoutes.post('/:id/retours', exigerPermission('achats', 'consultation'), exigerPermission('retours_fournisseurs', 'validation'), achatController.retourner);
 achatRoutes.post('/:id/annulation', exigerPermission('achats', 'validation'), achatController.annuler);

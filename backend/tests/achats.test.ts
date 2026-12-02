@@ -398,6 +398,56 @@ it('V2 réceptionne dans le format acheté et valorise la quantité reçue', asy
   assert.equal(Number(mouvement.valeur), 10000);
 });
 
+it('V2 enregistre ensemble l’achat, la réception et le paiement, ou annule toute la transaction', async () => {
+  const fournisseur = attendu(await appel('POST', '/fournisseurs', jetonAdmin, { nom: `${prefixe} Achat combiné` }), 201).corps;
+  const achat = {
+    fournisseur_id: fournisseur._id, site_id: ref.siteA, campagne_id: ref.campagne,
+    lignes: [ligneEngrais('3', '1200')],
+  };
+  const base = { cle_idempotence: 'achat-combine', reception: [{ index: 0, quantite: '2' }] };
+  const consulter = () => appel('GET', `/achats?fournisseur_id=${fournisseur._id}`, jetonAdmin);
+  const stockAvant = await solde(ref.engrais);
+  attendu(await creerAchat({ ...achat, enregistrement: { ...base, paiement: { montant: '10000', mode: 'especes' } } }), 409);
+  assert.equal(attendu(await consulter(), 200).corps.total, 0);
+  assert.equal(await solde(ref.engrais), stockAvant);
+
+  const enregistrement = { ...base, paiement: { montant: '1200', mode: 'especes' } };
+  const resultat = attendu(await creerAchat({ ...achat, enregistrement }), 201).corps;
+  assert.equal(resultat.statut, 'validee');
+  assert.equal(resultat.statut_reception, 'partiel');
+  assert.equal(resultat.solde_restant, '2400');
+  const reprise = attendu(await creerAchat({ ...achat, enregistrement }), 201).corps;
+  assert.equal(reprise._id, resultat._id);
+  assert.equal(await solde(ref.engrais), stockAvant + 2);
+  const paiements = attendu(await appel('GET', `/reglements-fournisseurs?achat_id=${resultat._id}`, jetonAdmin), 200).corps;
+  assert.equal(paiements.total, 1);
+});
+
+it('V2 retourne des articles reçus et enregistre une seule fois le remboursement', async () => {
+  const fournisseur = attendu(await appel('POST', '/fournisseurs', jetonAdmin, { nom: `${prefixe} Retour réglé` }), 201).corps;
+  const achat = attendu(await creerAchat({
+    fournisseur_id: fournisseur._id, site_id: ref.siteA, campagne_id: ref.campagne,
+    lignes: [ligneEngrais('5', '1000')],
+    enregistrement: { cle_idempotence: 'achat-retour', reception: 'tout', paiement: { montant: 'tout', mode: 'especes' } },
+  }), 201).corps;
+  const ligne_id = achat.lignes[0].ligne_id;
+  const chemin = `/achats/${achat._id}/retours`;
+  const demande = {
+    cle_idempotence: 'retour-1', motif: 'Lot abîmé', traitement: 'remboursement', mode: 'especes',
+    lignes: [{ ligne_id, quantite: '2' }],
+  };
+  const avant = await solde(ref.engrais);
+  attendu(await appel('POST', chemin, jetonTransformation, demande), 403);
+  attendu(await appel('POST', chemin, jetonAdmin, { ...demande, lignes: [{ ligne_id, quantite: '6' }] }), 422);
+  const retourne = attendu(await appel('POST', chemin, jetonAdmin, demande), 200).corps;
+  assert.equal(retourne.lignes[0].quantite_retournee, '2');
+  assert.equal(retourne.retours[0].remboursement.montant, '2000');
+  assert.equal(retourne.solde_restant, '0');
+  assert.equal(retourne.montant_regle, '5000');
+  assert.equal(attendu(await appel('POST', chemin, jetonAdmin, demande), 200).corps.retours.length, 1);
+  assert.equal(await solde(ref.engrais), avant - 2);
+});
+
 describe('Contrôles de saisie et périmètre', () => {
   it('contrôle les lignes et les rattachements selon l’activité', async () => {
     attendu(await creerAchat({ lignes: [] }), 422, 'donnees_invalides');

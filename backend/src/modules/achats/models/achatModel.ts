@@ -10,8 +10,22 @@ export interface DocumentLigneAchat {
   produit_id: Types.ObjectId | null;
   format_id?: Types.ObjectId | null;
   quantite: Types.Decimal128;
+  quantite_retournee?: Types.Decimal128;
   quantite_recue?: Types.Decimal128;
   prix_unitaire: Types.Decimal128;
+}
+
+export interface RetourFournisseur {
+  retour_id: Types.ObjectId;
+  cle_idempotence: string;
+  date: Date;
+  motif: string;
+  montant: Types.Decimal128;
+  traitement: 'aucun' | 'avoir' | 'remboursement';
+  lignes: { ligne_id: Types.ObjectId; quantite: Types.Decimal128 }[];
+  avoir?: Types.Decimal128 | null;
+  remboursement?: { montant: Types.Decimal128; mode: string; date: Date } | null;
+  annule: boolean;
 }
 
 export interface DocumentAchat {
@@ -23,8 +37,12 @@ export interface DocumentAchat {
   campagne_id: Types.ObjectId | null;
   unite_transformation_id: Types.ObjectId | null;
   lignes: DocumentLigneAchat[];
+  empreinte_creation?: string;
   montant_total: Types.Decimal128;
   montant_regle: Types.Decimal128;
+  montant_retours?: Types.Decimal128;
+  montant_recupere?: Types.Decimal128;
+  retours?: RetourFournisseur[];
   statut_reception: StatutReception | null;
   receptions?: { cle_idempotence?: string; lignes: { ligne_id: Types.ObjectId; quantite: Types.Decimal128 }[] }[];
   recu_at: Date | null;

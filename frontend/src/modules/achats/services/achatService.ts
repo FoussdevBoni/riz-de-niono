@@ -1,5 +1,6 @@
 import { clientHttp, type PageResultats, type ParametresRequete } from '../../../api/clientHttp';
-import type { Achat, DonneesAchat } from '../types/achatTypes';
+import type { ModePaiement } from '../../reglements-fournisseurs/types/reglementFournisseurTypes';
+import type { Achat, DonneesAchat, TraitementRetour } from '../types/achatTypes';
 
 /**
  * Service du module achats : endpoints /api/v1/achats (document 04), partagé par les trois activités,
@@ -13,5 +14,9 @@ export const achatService = {
   valider: (id: string) => clientHttp.post<Achat>(`/achats/${id}/validation`),
   receptionner: (id: string, demande?: { cle_idempotence: string; lignes: { ligne_id: string; quantite: string }[] }) =>
     clientHttp.post<Achat>(`/achats/${id}/reception`, demande),
+  retourner: (id: string, demande: {
+    cle_idempotence: string; motif: string; traitement: TraitementRetour; mode?: ModePaiement;
+    lignes: { ligne_id: string; quantite: string }[];
+  }) => clientHttp.post<Achat>(`/achats/${id}/retours`, demande),
   annuler: (id: string, motif: string) => clientHttp.post<Achat>(`/achats/${id}/annulation`, { motif }),
 };

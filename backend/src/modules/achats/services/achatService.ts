@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { reglementFournisseurService, type ModePaiement } from '../../reglements-fournisseurs/services/reglementFournisseurService.js';
 import { couvreActivite, couvreSiteOperation } from '../../authentification/services/authentificationService.js';
 import { Types, type ClientSession } from 'mongoose';
 
@@ -40,11 +42,21 @@ export interface AchatPublic {
   site_id: string | null;
   campagne_id: string | null;
   unite_transformation_id: string | null;
-  lignes: { ligne_id: string; libelle: string; produit_id: string | null; format_id: string | null; quantite: string; quantite_recue: string; prix_unitaire: string; montant: string }[];
+  lignes: { ligne_id: string; libelle: string; produit_id: string | null; format_id: string | null; quantite: string; quantite_recue: string; quantite_retournee: string; prix_unitaire: string; montant: string }[];
   montant_total: string;
   /** Somme des règlements validés. */
   montant_regle: string;
   solde_restant: string;
+  montant_retours: string;
+  retours: {
+    _id: string;
+    date: Date;
+    motif: string;
+    montant: string;
+    traitement: DemandeRetourFournisseur['traitement'];
+    avoir: string | null;
+    remboursement: { montant: string; mode: string; date: Date } | null;
+  }[];
   statut: StatutOperation;
   statut_reception: StatutReception | null;
   recu_at: Date | null;
@@ -58,6 +70,20 @@ export interface AchatPublic {
   updated_at: Date;
 }
 
+export interface DemandeRetourFournisseur {
+  cle_idempotence: string;
+  motif: string;
+  traitement: 'aucun' | 'avoir' | 'remboursement';
+  mode?: ModePaiement;
+  lignes: { ligne_id: string; quantite: string }[];
+}
+
+export interface EnregistrementAchat {
+  cle_idempotence: string;
+  reception?: 'tout' | { index: number; quantite: string }[];
+  paiement?: { montant: string; mode: ModePaiement; date_paiement?: Date };
+}
+
 export interface DonneesAchat {
   activite?: Activite | null;
   fournisseur_id?: string;
@@ -69,6 +95,22 @@ export interface DonneesAchat {
 }
 
 const versChaine = (id: unknown) => (id ? String(id) : null);
+
+function quantiteRecue(achat: DocumentAchat, ligne: DocumentAchat['lignes'][number]): string {
+  const recue = depuisDecimal(ligne.quantite_recue) ?? '0';
+  // Anciennes réceptions complètes, avant l'enregistrement des lots.
+  if (achat.statut_reception === 'recu' && !achat.receptions?.length && ligne.produit_id) {
+    return depuisDecimal(ligne.quantite)!;
+  }
+  return recue;
+}
+
+function soldeAchat(achat: Pick<DocumentAchat, 'montant_total' | 'montant_regle' | 'montant_retours' | 'montant_recupere'>): string {
+  return decimal.soustraire(
+    decimal.additionner(depuisDecimal(achat.montant_total) ?? '0', depuisDecimal(achat.montant_recupere) ?? '0'),
+    decimal.additionner(depuisDecimal(achat.montant_regle) ?? '0', depuisDecimal(achat.montant_retours) ?? '0'),
+  );
+}
 
 function formater(achat: DocumentAchat): AchatPublic {
   const montantTotal = depuisDecimal(achat.montant_total)!;
@@ -90,14 +132,29 @@ function formater(achat: DocumentAchat): AchatPublic {
         produit_id: versChaine(ligne.produit_id),
         format_id: versChaine(ligne.format_id),
         quantite,
-        quantite_recue: depuisDecimal(ligne.quantite_recue) ?? (achat.statut_reception === 'recu' && ligne.produit_id ? quantite : '0'),
+        quantite_recue: quantiteRecue(achat, ligne),
+        quantite_retournee: depuisDecimal(ligne.quantite_retournee) ?? '0',
         prix_unitaire: prixUnitaire,
         montant: decimal.multiplier(quantite, prixUnitaire),
       };
     }),
     montant_total: decimal.normaliser(montantTotal),
     montant_regle: decimal.normaliser(montantRegle),
-    solde_restant: decimal.soustraire(montantTotal, montantRegle),
+    solde_restant: soldeAchat(achat),
+    montant_retours: depuisDecimal(achat.montant_retours) ?? '0',
+    retours: (achat.retours ?? []).filter((retour) => !retour.annule).map((retour) => ({
+      _id: String(retour.retour_id),
+      date: retour.date,
+      motif: retour.motif,
+      montant: depuisDecimal(retour.montant)!,
+      traitement: retour.traitement,
+      avoir: depuisDecimal(retour.avoir),
+      remboursement: retour.remboursement?.montant ? {
+        montant: depuisDecimal(retour.remboursement.montant)!,
+        mode: retour.remboursement.mode,
+        date: retour.remboursement.date,
+      } : null,
+    })),
     statut: achat.statut,
     statut_reception: achat.statut_reception ?? null,
     recu_at: achat.recu_at ?? null,
@@ -255,6 +312,7 @@ export const achatService = {
   async creer(
     contexte: ContexteSession,
     donnees: Required<Pick<DonneesAchat, 'fournisseur_id' | 'date_achat' | 'lignes'>> & DonneesAchat,
+    enregistrement?: EnregistrementAchat,
   ): Promise<AchatPublic> {
     const achat: Required<DonneesAchat> = {
       activite: donnees.activite ?? null,
@@ -265,27 +323,93 @@ export const achatService = {
       unite_transformation_id: donnees.unite_transformation_id ?? null,
       lignes: donnees.lignes,
     };
+    if (enregistrement && !authentificationService.possedePermission(contexte, 'achats', 'validation')) {
+      throw erreurs.accesRefuse('Vous ne pouvez pas valider un achat.');
+    }
+    if (enregistrement?.paiement && (
+      !authentificationService.possedePermission(contexte, 'reglements_fournisseurs', 'saisie') ||
+      !authentificationService.possedePermission(contexte, 'reglements_fournisseurs', 'validation')
+    )) {
+      throw erreurs.accesRefuse('Vous ne pouvez pas enregistrer et valider ce règlement.');
+    }
+    const cle = enregistrement ? createHash('sha256').update(JSON.stringify([
+      contexte.utilisateur_id, enregistrement.cle_idempotence,
+    ])).digest('hex') : undefined;
+    const empreinte = enregistrement ? createHash('sha256').update(JSON.stringify([achat, enregistrement])).digest('hex') : undefined;
+    const retrouver = async () => {
+      if (!cle) return null;
+      const existe = await AchatModel.findOne({ cle_idempotence: cle }).lean<DocumentAchat>();
+      if (!existe) return null;
+      if (!estVisible(contexte, existe)) throw erreurs.ressourceIntrouvable('Achat introuvable.');
+      if (existe.empreinte_creation !== empreinte) {
+        throw erreurs.conflit('cle_idempotence_reutilisee', 'Cette clé correspond à un autre achat.');
+      }
+      return formater(existe);
+    };
+    const existant = await retrouver();
+    if (existant) return existant;
     await verifierSaisie(contexte, achat);
-    const id = await executerTransaction(async (session) => {
-      const [cree] = await AchatModel.create(
-        [
-          {
-            ...achat,
-            lignes: versLignes(achat.lignes),
-            montant_total: versDecimal(montantTotal(achat.lignes)),
-            montant_regle: versDecimal('0'),
-            statut: 'brouillon',
-          },
-        ],
-        { session },
-      );
-      await journalOperationService.enregistrer(
-        { utilisateur_id: contexte.utilisateur_id, action: 'creation', collection: 'achats', document_id: String(cree._id) },
-        session,
-      );
-      return String(cree._id);
-    });
-    return achatService.consulter(contexte, id);
+    const total = montantTotal(achat.lignes);
+    const stockables = enregistrement
+      ? await produitService.lireStockables(achat.lignes.flatMap((ligne) => ligne.produit_id ? [ligne.produit_id] : []))
+      : new Set<string>();
+    const lignes = versLignes(achat.lignes);
+    const reception = enregistrement?.reception;
+    const receptionPartielle = Array.isArray(reception) ? {
+      cle_idempotence: enregistrement!.cle_idempotence,
+      lignes: reception.map(({ index, quantite }) => {
+        const ligne = lignes[index];
+        if (!ligne) throw erreurs.donneesInvalides('Cette ligne d’achat est introuvable.', { champ: 'reception' });
+        return { ligne_id: String(ligne.ligne_id), quantite };
+      }),
+    } : undefined;
+    const paiement = enregistrement?.paiement;
+    if (paiement?.montant === 'tout' && decimal.comparer(total, '0') <= 0) {
+      throw erreurs.donneesInvalides('Le montant à régler doit être supérieur à zéro.', { champ: 'montant' });
+    }
+    try {
+      const id = await executerTransaction(async (session) => {
+        const [cree] = await AchatModel.create([{
+          ...achat,
+          lignes,
+          montant_total: versDecimal(total),
+          montant_regle: versDecimal('0'),
+          ...(enregistrement ? {
+            statut: 'validee',
+            statut_reception: stockables.size ? 'en_cours' : null,
+            validated_at: new Date(),
+            validated_by_id: contexte.utilisateur_id,
+            cle_idempotence: cle,
+            empreinte_creation: empreinte,
+          } : { statut: 'brouillon' }),
+        }], { session });
+        const achatId = String(cree._id);
+        await journalOperationService.enregistrer({
+          utilisateur_id: contexte.utilisateur_id, action: 'creation', collection: 'achats', document_id: achatId,
+        }, session);
+        if (enregistrement) {
+          await journalOperationService.enregistrer({
+            utilisateur_id: contexte.utilisateur_id, action: 'validation', collection: 'achats', document_id: achatId,
+          }, session);
+        }
+        if (receptionPartielle || (reception === 'tout' && stockables.size)) {
+          await achatService.receptionnerDansTransaction(contexte, achatId, receptionPartielle, session);
+        }
+        if (paiement) {
+          await reglementFournisseurService.enregistrerValideDansTransaction(contexte, {
+            ...paiement, montant: paiement.montant === 'tout' ? total : paiement.montant, date_paiement: paiement.date_paiement ?? achat.date_achat,
+            achat_id: achatId, activite: achat.activite, site_id: achat.site_id,
+          }, session);
+        }
+        return achatId;
+      });
+      return achatService.consulter(contexte, id);
+    } catch (cause) {
+      if ((cause as { code?: number }).code !== 11000) throw cause;
+      const concurrent = await retrouver();
+      if (!concurrent) throw cause;
+      return concurrent;
+    }
   },
 
   /** Seul un brouillon se modifie. Les lignes transmises remplacent toutes les lignes. */
@@ -378,87 +502,158 @@ export const achatService = {
     id: string,
     demande?: { lignes: { ligne_id: string; quantite: string }[]; cle_idempotence: string },
   ): Promise<AchatPublic> {
+    await executerTransaction((session) => achatService.receptionnerDansTransaction(contexte, id, demande, session));
+    return achatService.consulter(contexte, id);
+  },
+
+  async receptionnerDansTransaction(
+    contexte: ContexteSession,
+    id: string,
+    demande: { lignes: { ligne_id: string; quantite: string }[]; cle_idempotence: string } | undefined,
+    session: ClientSession,
+  ): Promise<void> {
     if (demande && (!demande.lignes.length || new Set(demande.lignes.map((l) => l.ligne_id)).size !== demande.lignes.length)) {
       throw erreurs.donneesInvalides('Indiquez une quantité pour chaque ligne réceptionnée, sans doublon.', { champ: 'lignes' });
+    }
+    const achat = await AchatModel.findById(id).session(session).lean<DocumentAchat>();
+    if (!achat || !estVisible(contexte, achat)) throw erreurs.ressourceIntrouvable('Achat introuvable.');
+    if (achat.statut !== 'validee') throw erreurAchatNonValide(achat.statut);
+    const existante = demande && achat.receptions?.find((r) => r.cle_idempotence === demande.cle_idempotence);
+    if (existante && demande) {
+      const conforme = existante.lignes.length === demande.lignes.length && demande.lignes.every((ligne) =>
+        existante.lignes.some((l) => String(l.ligne_id) === ligne.ligne_id && decimal.comparer(depuisDecimal(l.quantite)!, ligne.quantite) === 0),
+      );
+      if (!conforme) throw erreurs.conflit('cle_idempotence_reutilisee', 'Cette clé correspond à une autre réception.');
+      return;
+    }
+    if (achat.statut_reception === 'recu' && !demande) return;
+    if (achat.statut_reception !== 'en_cours' && achat.statut_reception !== 'partiel') {
+      throw erreurs.conflit('reception_sans_objet', 'Cet achat n’a plus d’articles à réceptionner.');
+    }
+    const produits = achat.lignes.flatMap((l) => l.produit_id ? [String(l.produit_id)] : []);
+    const stockables = await produitService.lireStockables(produits);
+    const lignesStockables = achat.lignes.filter((l) => l.produit_id && stockables.has(String(l.produit_id)));
+    const restant = new Map(lignesStockables.map((l) => [
+      String(l.ligne_id),
+      decimal.soustraire(depuisDecimal(l.quantite)!, depuisDecimal(l.quantite_recue) ?? '0'),
+    ]));
+    const lignes = demande?.lignes ?? Array.from(restant, ([ligne_id, quantite]) => ({ ligne_id, quantite }))
+      .filter((l) => decimal.comparer(l.quantite, '0') > 0);
+    const quantites = new Map(lignes.map((l) => [l.ligne_id, l.quantite]));
+    if (!lignes.length) {
+      throw erreurs.conflit('reception_sans_objet', 'Cet achat n’a plus d’articles à réceptionner.');
+    }
+    for (const { ligne_id, quantite } of lignes) {
+      const disponible = restant.get(ligne_id);
+      if (disponible === undefined || decimal.comparer(quantite, '0') <= 0 || decimal.comparer(quantite, disponible) > 0) {
+        throw erreurs.donneesInvalides('Vérifiez la ligne et la quantité restante à réceptionner.', { champ: 'lignes' });
+      }
+    }
+    const complete = Array.from(restant, ([ligneId, q]) => decimal.comparer(q, quantites.get(ligneId) ?? '0') === 0).every(Boolean);
+    const receptionId = new Types.ObjectId();
+    const date = new Date();
+    await AchatModel.updateOne(
+      { _id: id },
+      {
+        $set: {
+          lignes: achat.lignes.map((l) => ({
+            ...l,
+            quantite_recue: versDecimal(decimal.additionner(depuisDecimal(l.quantite_recue) ?? '0', quantites.get(String(l.ligne_id)) ?? '0')),
+          })),
+          statut_reception: complete ? 'recu' : 'partiel',
+          ...(complete ? { recu_at: date, recu_par_id: contexte.utilisateur_id } : {}),
+        },
+        $push: { receptions: {
+          reception_id: receptionId, date, par_id: contexte.utilisateur_id, cle_idempotence: demande?.cle_idempotence,
+          lignes: lignes.map((l) => ({ ...l, quantite: versDecimal(l.quantite) })),
+        } },
+      },
+      { session },
+    );
+    await stockService.enregistrerMouvements(
+      { type: 'achat', id },
+      lignesStockables.flatMap((l) => {
+        const ligneId = String(l.ligne_id);
+        const quantite = quantites.get(ligneId);
+        return quantite ? [{
+          produit_id: String(l.produit_id),
+          format_id: versChaine(l.format_id),
+          sens: 'entree' as const,
+          quantite,
+          ligne_id: ligneId,
+          cle_suffixe: String(receptionId),
+          cout: { statut: 'connu' as const, valeur: decimal.multiplier(quantite, depuisDecimal(l.prix_unitaire)!) },
+        }] : [];
+      }),
+      contexte,
+      session,
+    );
+    await journalOperationService.enregistrer(
+      { utilisateur_id: contexte.utilisateur_id, action: 'reception', collection: 'achats', document_id: id },
+      session,
+    );
+  },
+
+  async retourner(contexte: ContexteSession, id: string, demande: DemandeRetourFournisseur): Promise<AchatPublic> {
+    const quantites = new Map(demande.lignes.map((ligne) => [ligne.ligne_id, ligne.quantite]));
+    if (!quantites.size || quantites.size !== demande.lignes.length) {
+      throw erreurs.donneesInvalides('Sélectionnez les lignes à retourner sans doublon.', { champ: 'lignes' });
     }
     await executerTransaction(async (session) => {
       const achat = await AchatModel.findById(id).session(session).lean<DocumentAchat>();
       if (!achat || !estVisible(contexte, achat)) throw erreurs.ressourceIntrouvable('Achat introuvable.');
       if (achat.statut !== 'validee') throw erreurAchatNonValide(achat.statut);
-      const existante = demande && achat.receptions?.find((r) => r.cle_idempotence === demande.cle_idempotence);
-      if (existante && demande) {
-        const conforme = existante.lignes.length === demande.lignes.length && demande.lignes.every((ligne) =>
-          existante.lignes.some((l) => String(l.ligne_id) === ligne.ligne_id && decimal.comparer(depuisDecimal(l.quantite)!, ligne.quantite) === 0),
-        );
-        if (!conforme) throw erreurs.conflit('cle_idempotence_reutilisee', 'Cette clé correspond à une autre réception.');
+      const precedent = achat.retours?.find((retour) => retour.cle_idempotence === demande.cle_idempotence);
+      if (precedent) {
+        const conforme = precedent.traitement === demande.traitement && precedent.motif === demande.motif &&
+          (precedent.remboursement?.mode ?? undefined) === demande.mode &&
+          precedent.lignes.length === demande.lignes.length && precedent.lignes.every((l) => {
+            const quantite = quantites.get(String(l.ligne_id));
+            return quantite !== undefined && decimal.comparer(quantite, depuisDecimal(l.quantite)!) === 0;
+          });
+        if (!conforme) throw erreurs.conflit('cle_idempotence_reutilisee', 'Cette clé correspond à un autre retour.');
         return;
       }
-      if (achat.statut_reception === 'recu' && !demande) return;
-      if (achat.statut_reception !== 'en_cours' && achat.statut_reception !== 'partiel') {
-        throw erreurs.conflit('reception_sans_objet', 'Cet achat n’a plus d’articles à réceptionner.');
-      }
-      const produits = achat.lignes.flatMap((l) => l.produit_id ? [String(l.produit_id)] : []);
-      const stockables = await produitService.lireStockables(produits);
-      const lignesStockables = achat.lignes.filter((l) => l.produit_id && stockables.has(String(l.produit_id)));
-      const restant = new Map(lignesStockables.map((l) => [
-        String(l.ligne_id),
-        decimal.soustraire(depuisDecimal(l.quantite)!, depuisDecimal(l.quantite_recue) ?? '0'),
-      ]));
-      const lignes = demande?.lignes ?? Array.from(restant, ([ligne_id, quantite]) => ({ ligne_id, quantite }))
-        .filter((l) => decimal.comparer(l.quantite, '0') > 0);
-      const quantites = new Map(lignes.map((l) => [l.ligne_id, l.quantite]));
-      if (!lignes.length) {
-        throw erreurs.conflit('reception_sans_objet', 'Cet achat n’a plus d’articles à réceptionner.');
-      }
-      for (const { ligne_id, quantite } of lignes) {
-        const disponible = restant.get(ligne_id);
-        if (disponible === undefined || decimal.comparer(quantite, '0') <= 0 || decimal.comparer(quantite, disponible) > 0) {
-          throw erreurs.donneesInvalides('Vérifiez la ligne et la quantité restante à réceptionner.', { champ: 'lignes' });
+      const lignes = new Map(achat.lignes.map((ligne) => [String(ligne.ligne_id), ligne]));
+      const produits = await produitService.lireStockables(achat.lignes.flatMap((ligne) => ligne.produit_id ? [String(ligne.produit_id)] : []));
+      let montant = '0';
+      const mouvements = Array.from(quantites, ([ligneId, quantite]) => {
+        const ligne = lignes.get(ligneId);
+        if (!ligne?.produit_id || !produits.has(String(ligne.produit_id)) ||
+          decimal.comparer(quantite, '0') <= 0 ||
+          decimal.comparer(quantite, decimal.soustraire(quantiteRecue(achat, ligne), depuisDecimal(ligne.quantite_retournee) ?? '0')) > 0) {
+          throw erreurs.donneesInvalides('La quantité à retourner dépasse la quantité reçue disponible pour cette ligne.', { champ: 'lignes' });
         }
+        montant = decimal.additionner(montant, decimal.multiplier(quantite, depuisDecimal(ligne.prix_unitaire)!));
+        return { produit_id: String(ligne.produit_id), format_id: versChaine(ligne.format_id), ligne_id: ligneId, quantite, sens: 'sortie' as const };
+      });
+      const impact = demande.traitement === 'aucun' ? '0' : montant;
+      const solde = soldeAchat(achat);
+      const excedent = decimal.comparer(impact, solde) > 0 ? decimal.soustraire(impact, solde) : '0';
+      const aRembourser = demande.traitement === 'remboursement';
+      if (aRembourser && (!demande.mode || decimal.comparer(excedent, '0') <= 0)) {
+        throw erreurs.donneesInvalides('Un remboursement exige un mode de paiement et un montant déjà payé à récupérer.', { champ: 'mode' });
       }
-      const complete = Array.from(restant, ([ligneId, q]) => decimal.comparer(q, quantites.get(ligneId) ?? '0') === 0).every(Boolean);
-      const receptionId = new Types.ObjectId();
+      const retourId = new Types.ObjectId();
       const date = new Date();
-      await AchatModel.updateOne(
-        { _id: id },
-        {
-          $set: {
-            lignes: achat.lignes.map((l) => ({
-              ...l,
-              quantite_recue: versDecimal(decimal.additionner(depuisDecimal(l.quantite_recue) ?? '0', quantites.get(String(l.ligne_id)) ?? '0')),
-            })),
-            statut_reception: complete ? 'recu' : 'partiel',
-            ...(complete ? { recu_at: date, recu_par_id: contexte.utilisateur_id } : {}),
-          },
-          $push: { receptions: {
-            reception_id: receptionId, date, par_id: contexte.utilisateur_id, cle_idempotence: demande?.cle_idempotence,
-            lignes: lignes.map((l) => ({ ...l, quantite: versDecimal(l.quantite) })),
-          } },
-        },
-        { session },
-      );
-      await stockService.enregistrerMouvements(
-        { type: 'achat', id },
-        lignesStockables.flatMap((l) => {
-          const ligneId = String(l.ligne_id);
-          const quantite = quantites.get(ligneId);
-          return quantite ? [{
-            produit_id: String(l.produit_id),
-            format_id: versChaine(l.format_id),
-            sens: 'entree' as const,
-            quantite,
-            ligne_id: ligneId,
-            cle_suffixe: String(receptionId),
-            cout: { statut: 'connu' as const, valeur: decimal.multiplier(quantite, depuisDecimal(l.prix_unitaire)!) },
-          }] : [];
-        }),
-        contexte,
-        session,
-      );
-      await journalOperationService.enregistrer(
-        { utilisateur_id: contexte.utilisateur_id, action: 'reception', collection: 'achats', document_id: id },
-        session,
-      );
+      await AchatModel.updateOne({ _id: id }, {
+        $set: { lignes: achat.lignes.map((ligne) => ({
+          ...ligne,
+          quantite_retournee: versDecimal(decimal.additionner(depuisDecimal(ligne.quantite_retournee) ?? '0', quantites.get(String(ligne.ligne_id)) ?? '0')),
+        })) },
+        $inc: { montant_retours: versDecimal(impact), montant_recupere: versDecimal(excedent) },
+        $push: { retours: {
+          retour_id: retourId, date, motif: demande.motif, cle_idempotence: demande.cle_idempotence,
+          traitement: demande.traitement, montant: versDecimal(montant),
+          lignes: demande.lignes.map((ligne) => ({ ...ligne, quantite: versDecimal(ligne.quantite) })),
+          avoir: demande.traitement === 'avoir' ? versDecimal(excedent) : null,
+          remboursement: aRembourser ? { montant: versDecimal(excedent), mode: demande.mode, date } : undefined,
+        } },
+      }, { session });
+      await stockService.enregistrerMouvements({ type: 'retour_fournisseur', id: String(retourId) }, mouvements, contexte, session);
+      await journalOperationService.enregistrer({
+        utilisateur_id: contexte.utilisateur_id, action: 'modification', collection: 'achats', document_id: id,
+      }, session);
     });
     return achatService.consulter(contexte, id);
   },
@@ -478,11 +673,14 @@ export const achatService = {
       }
     };
     verifierNonRegle(depuisDecimal(achat.montant_regle));
+    if (achat.retours?.some((retour) => !retour.annule)) {
+      throw erreurs.conflit('achat_avec_retours', 'Cet achat comporte des retours validés.');
+    }
 
     await executerTransaction(async (session) => {
       // La condition sur montant_regle sérialise l'annulation avec une validation de règlement concurrente.
       const reservation = await AchatModel.updateOne(
-        { _id: id, statut: achat.statut, statut_reception: achat.statut_reception, montant_regle: { $lte: versDecimal('0') } },
+        { _id: id, statut: achat.statut, statut_reception: achat.statut_reception, retours: { $not: { $elemMatch: { annule: false } } }, montant_regle: { $lte: versDecimal('0') } },
         { $set: { statut: 'annulee', motif_annulation: motif, annulee_at: new Date(), annulee_par_id: contexte.utilisateur_id } },
         { session },
       );
@@ -519,12 +717,12 @@ export const achatService = {
   },
 
   async lireSolde(achatId: string): Promise<{ montant_total: string; montant_regle: string; solde_restant: string }> {
-    const achat = await AchatModel.findById(achatId, { montant_total: 1, montant_regle: 1 }).lean<
-      Pick<DocumentAchat, 'montant_total' | 'montant_regle'>
+    const achat = await AchatModel.findById(achatId, { montant_total: 1, montant_regle: 1, montant_retours: 1, montant_recupere: 1 }).lean<
+      Pick<DocumentAchat, 'montant_total' | 'montant_regle' | 'montant_retours' | 'montant_recupere'>
     >();
     const total = depuisDecimal(achat?.montant_total) ?? '0';
     const regle = depuisDecimal(achat?.montant_regle) ?? '0';
-    return { montant_total: decimal.normaliser(total), montant_regle: decimal.normaliser(regle), solde_restant: decimal.soustraire(total, regle) };
+    return { montant_total: decimal.normaliser(total), montant_regle: decimal.normaliser(regle), solde_restant: achat ? soldeAchat(achat) : '0' };
   },
 
   /**
@@ -536,18 +734,17 @@ export const achatService = {
     const maj = await AchatModel.collection.findOneAndUpdate(
       { _id: new Types.ObjectId(achatId), statut: 'validee' },
       { $inc: { montant_regle: versDecimal(montant) }, $set: { updated_at: new Date() } },
-      { session, returnDocument: 'after', projection: { montant_total: 1, montant_regle: 1, statut: 1 } },
+      { session, returnDocument: 'after', projection: { montant_total: 1, montant_regle: 1, montant_retours: 1, montant_recupere: 1, statut: 1 } },
     );
     if (!maj) {
       const achat = await AchatModel.findById(achatId, { statut: 1 }, { session }).lean<Pick<DocumentAchat, 'statut'>>();
       throw erreurAchatNonValide(achat?.statut ?? 'annulee');
     }
-    const total = depuisDecimal(maj.montant_total as Types.Decimal128)!;
-    const regle = depuisDecimal(maj.montant_regle as Types.Decimal128)!;
-    if (decimal.comparer(regle, total) > 0) {
+    const solde = soldeAchat(maj as DocumentAchat);
+    if (decimal.comparer(solde, '0') < 0) {
       throw erreurs.conflit('montant_superieur_au_solde', 'Le règlement dépasse le solde restant de l’achat.', {
         champ: 'montant',
-        solde_restant: decimal.soustraire(total, decimal.soustraire(regle, montant)),
+        solde_restant: decimal.additionner(solde, montant),
       });
     }
   },

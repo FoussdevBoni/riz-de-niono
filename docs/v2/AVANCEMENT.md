@@ -36,9 +36,12 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 - Réceptions d'achat par lots depuis la fiche. Les quantités, les entrées en stock valorisées et le journal sont enregistrés en une transaction. Le test ciblé vérifie le reliquat, le dépassement et l'absence d'entrée en double après reprise.
 - Choix du format dans les lignes d'achat. Le test ciblé vérifie le format du mouvement, la conversion en quantité de base et la valorisation. Les lignes existantes sans format utilisent le format d'origine.
 
+- Achat combiné depuis le formulaire existant : brouillon en option, validation, réception totale ou partielle et règlement dans une même transaction. Tests V2 réussis sur la reprise idempotente et l’annulation complète en cas de dépassement du solde.
+- Retours fournisseurs depuis la fiche : quantités plafonnées au reçu, sorties au CMP par format, historique, incidence sur le solde et traçabilité du remboursement ou de l’avoir. Test V2 réussi pour un retour sur achat réglé et sa reprise sans double remboursement.
+
 ## Reste à faire
 
-- Achats : achat complet (réception + paiement), retours fournisseurs.
+- Achats : annulation contrôlée des retours, utilisation des avoirs fournisseurs sur d’autres achats, création rapide du fournisseur et dates prévues.
 - Migration des droits (nouveaux modules dans les rôles existants).
 - Tests d'intégration des nouveaux parcours et non-régression complète. La suite commercialisation échoue dès l'ancienne attente de refus de modification après expédition, alors que la V2 autorise la modification avant livraison. Plusieurs assertions suivantes dépendent de la vente que ce test aurait dû créer. Reprendre cette suite avec des scénarios indépendants pour les réservations, les livraisons, les paiements et les avoirs.
 - Rejouer les suites Achats et Inventaires/Dépenses après les corrections du test de visibilité des achats sans site et de l'ordre de validation des dépenses de production. Les tests ciblés ajoutés après la première exécution ont réussi.
@@ -50,4 +53,4 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 
 ## Blocages
 
-- Personal Pilot a affiché une page vide dans le navigateur intégré. La tâche du jour n'a pas pu être enregistrée.
+- Aucun blocage déclaré pour la reprise. Personal Pilot est écarté à la demande de l’utilisateur.

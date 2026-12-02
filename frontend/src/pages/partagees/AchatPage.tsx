@@ -5,6 +5,10 @@ import { Link, useParams } from 'react-router';
 import { Alerte } from '../../components/Alerte';
 import { BlocRequete } from '../../components/BlocRequete';
 import { CarteIndicateur } from '../../components/CarteIndicateur';
+import { ChampFormulaire } from '../../components/ChampFormulaire';
+import { ChampSelection } from '../../components/ChampSelection';
+import type { TraitementRetour } from '../../modules/achats/types/achatTypes';
+import type { ModePaiement } from '../../modules/reglements-fournisseurs/types/reglementFournisseurTypes';
 import { DialogueAction } from '../../components/DialogueAction';
 import { EnTetePage } from '../../components/EnTetePage';
 import { FicheDonnees } from '../../components/FicheDonnees';
@@ -24,7 +28,7 @@ import { optionsSites, useSitesReference } from '../../modules/production/sites-
 import { useProduitsReference } from '../../modules/produits/hooks/useProduitsReference';
 import { LIBELLES_ACTIVITES } from '../../modules/produits/utils/libellesProduits';
 import { useReglementsAchat } from '../../modules/reglements-fournisseurs/hooks/useReglementsAchat';
-import { LIBELLES_MODES } from '../../modules/reglements-fournisseurs/utils/libellesReglements';
+import { LIBELLES_MODES, OPTIONS_MODES } from '../../modules/reglements-fournisseurs/utils/libellesReglements';
 import { useMouvementsOrigine } from '../../modules/stock/hooks/useMouvementsOrigine';
 import { LIBELLES_SENS } from '../../modules/stock/utils/libellesStock';
 import { useUnitesReference } from '../../modules/transformation/unites-transformation/hooks/useUnitesReference';
@@ -53,6 +57,11 @@ export function AchatPage() {
   const [message, setMessage] = useState(messageInitial);
   const actionListe = useActionListe<Action>(['valider', 'annuler', 'receptionner']);
   const [action, setAction] = useState<Action | null>(actionListe);
+  const [retourOuvert, setRetourOuvert] = useState(false);
+  const [quantitesRetour, setQuantitesRetour] = useState<Record<string, string>>({});
+  const [traitementRetour, setTraitementRetour] = useState<TraitementRetour>('aucun');
+  const [modeRetour, setModeRetour] = useState<ModePaiement>('especes');
+  const [cleRetour, setCleRetour] = useState(() => crypto.randomUUID());
   const [partielle, setPartielle] = useState(false);
   const [quantitesRecues, setQuantitesRecues] = useState<Record<string, string>>({});
   const [cleReception, setCleReception] = useState(() => crypto.randomUUID());
@@ -75,6 +84,30 @@ export function AchatPage() {
     Number(achat.solde_restant) > 0 &&
     possedePermission(profil, 'reglements_fournisseurs', 'saisie');
   const produit = (produitId: string | null) => produits.find((element) => element._id === produitId);
+
+  const lignesRetournables = achat?.lignes.filter((ligne) =>
+    produit(ligne.produit_id)?.stockable && Number(ligne.quantite_recue) > Number(ligne.quantite_retournee),
+  ) ?? [];
+
+  async function retourner(motif: string) {
+    const lignes = Object.entries(quantitesRetour).flatMap(([ligne_id, valeur]) => {
+      const quantite = valeur.trim().replace(',', '.');
+      return quantite && Number(quantite) !== 0 ? [{ ligne_id, quantite }] : [];
+    });
+    try {
+      await achatService.retourner(id, {
+        cle_idempotence: cleRetour, lignes, motif, traitement: traitementRetour,
+        ...(traitementRetour === 'remboursement' ? { mode: modeRetour } : {}),
+      });
+    } catch (cause) {
+      throw new Error(messageErreur(cause));
+    }
+    setRetourOuvert(false);
+    setQuantitesRetour({});
+    setCleRetour(crypto.randomUUID());
+    setMessage('Retour fournisseur enregistré.');
+    requete.recharger();
+  }
 
   async function executer(choix: Action, motif: string) {
     try {
@@ -142,7 +175,12 @@ export function AchatPage() {
                   Réceptionner
                 </button>
               )}
-              {achat.statut !== 'annulee' && peutValider && (
+              {achat.statut === 'validee' && lignesRetournables.length > 0 && possedePermission(profil, 'retours_fournisseurs', 'validation') && (
+                <button type="button" className="bouton bouton--secondaire" onClick={() => setRetourOuvert(true)}>
+                  Retour fournisseur
+                </button>
+              )}
+              {achat.statut !== 'annulee' && peutValider && !achat.retours?.length && (
                 <button type="button" className="bouton bouton--danger" onClick={() => setAction('annuler')}>
                   Annuler
                 </button>
@@ -320,6 +358,36 @@ export function AchatPage() {
           </>
         )}
       </BlocRequete>
+      {!!achat?.retours?.length && (
+        <div className="carte">
+          <h2>Retours fournisseurs</h2>
+          <ul>
+            {achat.retours.map((retour) => (
+              <li key={retour._id}>
+                {formaterDate(retour.date)} · {retour.motif}
+                {retour.avoir && Number(retour.avoir) > 0 ? ` · Avoir de ${formaterMontant(retour.avoir)}` : ''}
+                {retour.remboursement ? ` · Remboursement de ${formaterMontant(retour.remboursement.montant)}` : ''}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {retourOuvert && (
+        <DialogueAction titre="Retour fournisseur" libelleConfirmer="Enregistrer le retour" motif
+          onFermer={() => setRetourOuvert(false)} onConfirmer={retourner}>
+          {lignesRetournables.map((ligne) => (
+            <ChampFormulaire key={ligne.ligne_id} libelle={`Quantité à retourner · ${ligne.libelle}`} inputMode="decimal"
+              value={quantitesRetour[ligne.ligne_id] ?? ''}
+              onChange={(event) => setQuantitesRetour((actuel) => ({ ...actuel, [ligne.ligne_id]: event.target.value }))} />
+          ))}
+          <ChampSelection libelle="Suite donnée au retour" value={traitementRetour}
+            options={[{ valeur: 'aucun', libelle: 'Sans effet financier' }, { valeur: 'avoir', libelle: 'Avoir fournisseur' },
+              { valeur: 'remboursement', libelle: 'Remboursement reçu' }]}
+            onChange={(event) => setTraitementRetour(event.target.value as TraitementRetour)} />
+          {traitementRetour === 'remboursement' && <ChampSelection libelle="Mode du remboursement" options={OPTIONS_MODES}
+            value={modeRetour} onChange={(event) => setModeRetour(event.target.value as ModePaiement)} />}
+        </DialogueAction>
+      )}
       {action && achat && actionTransactionAutorisee(action, peutValider, 'achats', achat) && (
         <DialogueAction
           titre={TEXTES[action].titre}

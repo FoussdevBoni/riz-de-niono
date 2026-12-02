@@ -171,15 +171,17 @@ export function AchatNouveauPage() {
   const base = `/${activite}/achats`;
   return (
     <section>
-      <EnTetePage titre="Nouvel achat" sousTitre="L’achat est enregistré en brouillon ; il se valide puis se réceptionne depuis sa fiche." />
+      <EnTetePage titre="Nouvel achat" />
       <AchatFormulaire
         {...references}
         activite={activite === 'general' ? null : activite}
         fournisseurInitial={parametres.get('fournisseur_id') ?? undefined}
+        peutValider={possedePermission(profil, 'achats', 'validation')}
+        peutRegler={possedePermission(profil, 'reglements_fournisseurs', 'saisie') && possedePermission(profil, 'reglements_fournisseurs', 'validation')}
         retour={base}
         onEnregistrer={async (donnees) => {
           const achat = await achatService.creer(donnees);
-          navigate(`${base}/${achat._id}`, { state: { message: 'Achat enregistré en brouillon.' } });
+          navigate(`${base}/${achat._id}`, { state: { message: achat.statut === 'validee' ? 'Achat enregistré.' : 'Achat enregistré en brouillon.' } });
         }}
       />
     </section>

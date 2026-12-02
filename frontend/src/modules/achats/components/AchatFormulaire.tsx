@@ -14,6 +14,8 @@ import type { SiteProduction } from '../../production/sites-production/types/sit
 import type { Produit } from '../../produits/types/produitTypes';
 import type { Activite } from '../../profil/types/profilTypes';
 import type { UniteTransformation } from '../../transformation/unites-transformation/types/uniteTransformationTypes';
+import { OPTIONS_MODES } from '../../reglements-fournisseurs/utils/libellesReglements';
+import type { ModePaiement } from '../../reglements-fournisseurs/types/reglementFournisseurTypes';
 import type { Achat, DonneesAchat } from '../types/achatTypes';
 
 type NatureLigne = 'article' | 'prestation';
@@ -60,6 +62,8 @@ export function AchatFormulaire({
   campagnes,
   unites,
   fournisseurInitial,
+  peutValider = false,
+  peutRegler = false,
   retour,
   onEnregistrer,
 }: {
@@ -71,9 +75,19 @@ export function AchatFormulaire({
   campagnes: CampagneAgricole[];
   unites: UniteTransformation[];
   fournisseurInitial?: string;
+  peutValider?: boolean;
+  peutRegler?: boolean;
   retour: string;
   onEnregistrer: (donnees: DonneesAchat) => Promise<void>;
 }) {
+  const [brouillon, setBrouillon] = useChampBrouillon('brouillon', false);
+  const [reception, setReception] = useChampBrouillon('reception', 'plus_tard');
+  const [quantitesRecues, setQuantitesRecues] = useChampBrouillon<Record<number, string>>('quantitesRecues', {});
+  const [paiement, setPaiement] = useChampBrouillon('paiement', 'plus_tard');
+  const [montantPaye, setMontantPaye] = useChampBrouillon('montantPaye', '');
+  const [modePaiement, setModePaiement] = useChampBrouillon<ModePaiement>('modePaiement', 'especes');
+  const [cleAchat] = useChampBrouillon('cleAchat', () => crypto.randomUUID());
+  const valider = peutValider && !achat && !brouillon;
   const [fournisseurId, setFournisseurId] = useChampBrouillon('fournisseurId', achat?.fournisseur_id ?? fournisseurInitial ?? '');
   const [date, setDate] = useChampBrouillon('date', dateVersSaisie(achat?.date_achat) || new Date().toISOString().slice(0, 10));
   const [siteId, setSiteId] = useChampBrouillon('siteId', achat?.site_id ?? '');
@@ -124,11 +138,30 @@ export function AchatFormulaire({
   const montantLigne = (ligne: LigneSaisie) => Number(decimalSaisi(ligne.quantite) ?? 0) * Number(decimalSaisi(ligne.prix) ?? 0);
   const totalEstime = lignes.reduce((somme, ligne) => somme + montantLigne(ligne), 0);
 
+  const articlesStockes = lignes.flatMap((ligne, index) =>
+    ligne.nature === 'article' && produits.some((produit) => produit._id === ligne.produitId && produit.stockable)
+      ? [{ ligne, index }]
+      : [],
+  );
+
   function soumettre(evenement: FormEvent) {
     evenement.preventDefault();
     void executer(() =>
       onEnregistrer({
         activite,
+        ...(valider ? { enregistrement: {
+          cle_idempotence: cleAchat,
+          reception: !articlesStockes.length ? undefined : reception === 'tout' ? 'tout' : reception === 'partie'
+            ? articlesStockes.flatMap(({ ligne, index }) => {
+                const quantite = decimalSaisi(quantitesRecues[ligne.cle] ?? '');
+                return quantite && Number(quantite) > 0 ? [{ index, quantite }] : [];
+              })
+            : undefined,
+          paiement: peutRegler && paiement !== 'plus_tard' ? {
+            montant: paiement === 'tout' ? 'tout' : decimalSaisi(montantPaye) ?? '',
+            mode: modePaiement,
+          } : undefined,
+        } } : {}),
         fournisseur_id: fournisseurId,
         date_achat: date,
         ...(activite === 'production' ? { site_id: siteId || null, campagne_id: campagneId || null } : {}),
@@ -291,12 +324,43 @@ export function AchatFormulaire({
         </div>
       </fieldset>
 
+      {!achat && peutValider && (
+        <fieldset className="champ champ-cases">
+          <legend className="champ__libelle">Enregistrement</legend>
+          <label className="champ-cases__option">
+            <input type="checkbox" checked={brouillon} onChange={(event) => setBrouillon(event.target.checked)} />
+            <span>Enregistrer en brouillon</span>
+          </label>
+          {valider && articlesStockes.length > 0 && (
+            <>
+              <ChampSelection libelle="Réception" value={reception} onChange={(event) => setReception(event.target.value)}
+                options={[{ valeur: 'plus_tard', libelle: 'Plus tard' }, { valeur: 'tout', libelle: 'Tout reçu' }, { valeur: 'partie', libelle: 'Reçu en partie' }]} />
+              {reception === 'partie' && articlesStockes.map(({ ligne, index }) => (
+                <ChampFormulaire key={ligne.cle} libelle={`Quantité reçue · ${ligne.libelle || 'Ligne ' + (index + 1)}`} inputMode="decimal"
+                  value={quantitesRecues[ligne.cle] ?? ''}
+                  onChange={(event) => setQuantitesRecues((actuel) => ({ ...actuel, [ligne.cle]: event.target.value }))} />
+              ))}
+            </>
+          )}
+          {valider && peutRegler && (
+            <>
+              <ChampSelection libelle="Paiement" value={paiement} onChange={(event) => setPaiement(event.target.value)}
+                options={[{ valeur: 'plus_tard', libelle: 'Plus tard' }, { valeur: 'tout', libelle: 'Tout payé' }, { valeur: 'partie', libelle: 'Payé en partie' }]} />
+              {paiement === 'partie' && <ChampFormulaire libelle="Montant payé (FCFA)" inputMode="decimal"
+                value={montantPaye} onChange={(event) => setMontantPaye(event.target.value)} />}
+              {paiement !== 'plus_tard' && <ChampSelection libelle="Mode de paiement" value={modePaiement}
+                options={OPTIONS_MODES} onChange={(event) => setModePaiement(event.target.value as ModePaiement)} />}
+            </>
+          )}
+        </fieldset>
+      )}
+
       <div className="formulaire__actions">
         <Link to={retour} className="bouton bouton--secondaire">
           Annuler
         </Link>
         <button type="submit" className="bouton" disabled={envoi || !complet}>
-          {envoi ? 'Enregistrement…' : 'Enregistrer le brouillon'}
+          {envoi ? 'Enregistrement…' : valider ? 'Enregistrer l’achat' : 'Enregistrer le brouillon'}
         </button>
       </div>
     </form>

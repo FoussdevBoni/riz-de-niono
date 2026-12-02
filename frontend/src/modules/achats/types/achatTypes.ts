@@ -1,4 +1,5 @@
 import type { StatutOperation } from '../../production/productions/types/productionTypes';
+import type { ModePaiement } from '../../reglements-fournisseurs/types/reglementFournisseurTypes';
 import type { Activite } from '../../profil/types/profilTypes';
 
 export type StatutReception = 'en_cours' | 'partiel' | 'recu';
@@ -12,12 +13,27 @@ export interface LigneAchat {
   produit_nom?: string | null;
   quantite: string;
   quantite_recue: string;
+  quantite_retournee: string;
   prix_unitaire: string;
   montant: string;
 }
 
 /** Achat renvoyé par /achats (document 04), avec ses montants calculés par l'API. */
+export type TraitementRetour = 'aucun' | 'avoir' | 'remboursement';
+
+export interface RetourFournisseur {
+  _id: string;
+  date: string;
+  motif: string;
+  montant: string;
+  traitement: TraitementRetour;
+  avoir: string | null;
+  remboursement: { montant: string; mode: string; date: string } | null;
+}
+
 export interface Achat {
+  retours: RetourFournisseur[];
+  montant_retours: string;
   _id: string;
   activite: Activite | null;
   fournisseur_id: string;
@@ -52,7 +68,14 @@ export interface LigneAchatSaisie {
 }
 
 /** Saisie d'un achat : les lignes transmises remplacent toutes les lignes. */
+export interface EnregistrementAchat {
+  cle_idempotence: string;
+  reception?: 'tout' | { index: number; quantite: string }[];
+  paiement?: { montant: string; mode: ModePaiement };
+}
+
 export interface DonneesAchat {
+  enregistrement?: EnregistrementAchat;
   activite?: Activite | null;
   fournisseur_id?: string;
   date_achat?: string;
