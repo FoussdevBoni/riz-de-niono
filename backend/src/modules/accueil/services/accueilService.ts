@@ -123,7 +123,17 @@ export const accueilService = {
       peut('achats')
         ? sommer(AchatModel as never, [
             { $match: { statut: 'validee', activite: { $in: activites } } },
-            { $project: { solde: { $subtract: ['$montant_total', { $add: ['$montant_regle', { $ifNull: ['$montant_retours', 0] }] }] } } },
+            // Même solde que la fiche achat : total + récupéré − (réglé + retours + avoirs utilisés).
+            {
+              $project: {
+                solde: {
+                  $subtract: [
+                    { $add: ['$montant_total', { $ifNull: ['$montant_recupere', 0] }] },
+                    { $add: ['$montant_regle', { $ifNull: ['$montant_retours', 0] }, { $ifNull: ['$montant_avoirs_utilises', 0] }] },
+                  ],
+                },
+              },
+            },
             { $match: { solde: { $gt: 0 } } },
             { $group: { _id: null, total: { $sum: '$solde' } } },
           ])

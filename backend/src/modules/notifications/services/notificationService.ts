@@ -1,7 +1,8 @@
-import { model, Schema, Types } from 'mongoose';
+import { Types } from 'mongoose';
 
 import { erreurs } from '../../../http/erreurs/erreurApplication.js';
 import type { ContexteSession } from '../../authentification/services/authentificationService.js';
+import { NotificationModel, type DocumentNotification } from '../models/notificationModel.js';
 import { RoleModel } from '../../roles/models/roleModel.js';
 import type { CodeModule } from '../../roles/services/roleService.js';
 import { UtilisateurModel } from '../../utilisateurs/models/utilisateurModel.js';
@@ -12,33 +13,6 @@ import type { Activite } from '../../utilisateurs/services/utilisateurService.js
  * qui ont la permission du module concerné ET le périmètre couvrant le document (activité, opérations générales).
  * Une clé de dédoublonnage empêche de notifier deux fois le même événement.
  */
-const NotificationModel = model(
-  'Notification',
-  new Schema(
-    {
-      cle_dedoublonnage: { type: String, unique: true, required: true },
-      type: { type: String, required: true },
-      module: { type: String, required: true },
-      lien: { type: String, required: true },
-      libelle: { type: String, required: true },
-      destinataires: { type: [Schema.Types.ObjectId], index: true },
-      lu_par: { type: [Schema.Types.ObjectId], default: [] },
-    },
-    { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' }, versionKey: false },
-  ),
-  'notifications',
-);
-
-interface DocumentNotification {
-  _id: Types.ObjectId;
-  type: string;
-  module: string;
-  lien: string;
-  libelle: string;
-  lu_par: Types.ObjectId[];
-  created_at: Date;
-}
-
 export interface NotificationPublique {
   _id: string;
   type: string;

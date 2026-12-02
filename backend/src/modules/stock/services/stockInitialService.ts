@@ -1,4 +1,4 @@
-import { model, Schema, Types, type ClientSession } from 'mongoose';
+import { Types, type ClientSession } from 'mongoose';
 
 import { prochaineReference } from '../../../database/compteurs.js';
 import { decimal, depuisDecimal, versDecimal } from '../../../database/decimalMongo.js';
@@ -8,38 +8,14 @@ import { construirePage, type PageResultats, type ParametresPagination } from '.
 import type { ContexteSession } from '../../authentification/services/authentificationService.js';
 import { journalOperationService } from '../../journal-operations/services/journalOperationService.js';
 import { produitService } from '../../produits/services/produitService.js';
+import { StockInitialModel, type DocumentStockInitial } from '../models/stockInitialModel.js';
 import { stockService } from './stockService.js';
 
 /**
  * Stock initial (docs/v2/03 §8) : quantités présentes au démarrage. Un coût absent est un coût inconnu,
  * jamais zéro. Origine « stock_initial » distincte des corrections manuelles.
  */
-const stockInitialSchema = new Schema(
-  {
-    reference: { type: String, required: true },
-    date: { type: Date, required: true },
-    lignes: {
-      type: [{ _id: false, ligne_id: Schema.Types.ObjectId, produit_id: Schema.Types.ObjectId, format_id: Schema.Types.ObjectId, quantite: Schema.Types.Decimal128, cout_unitaire: Schema.Types.Decimal128 }],
-      default: [],
-    },
-    note: { type: String, default: null },
-    cle_idempotence: { type: String, default: null },
-    created_by_id: { type: Schema.Types.ObjectId, default: null },
-  },
-  { timestamps: { createdAt: 'created_at', updatedAt: false }, versionKey: false },
-);
-stockInitialSchema.index({ cle_idempotence: 1 }, { unique: true, partialFilterExpression: { cle_idempotence: { $type: 'string' } } });
 
-interface DocumentStockInitial {
-  _id: Types.ObjectId;
-  reference: string;
-  date: Date;
-  lignes: { ligne_id: Types.ObjectId; produit_id: Types.ObjectId; format_id: Types.ObjectId; quantite: Types.Decimal128; cout_unitaire: Types.Decimal128 | null }[];
-  note: string | null;
-  created_at: Date;
-}
-
-const StockInitialModel = model('StockInitial', stockInitialSchema, 'stocks_initiaux');
 
 function formater(s: DocumentStockInitial) {
   return {

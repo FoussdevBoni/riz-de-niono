@@ -80,6 +80,7 @@ import { ConditionnementNouveauPage, ConditionnementsPage, StockInitialNouveauPa
 import { AvoirPage, AvoirsPage } from '../pages/commercialisation/AvoirsPages';
 import { DevisFichePage, DevisListePage, DevisNouveauPage } from '../pages/commercialisation/DevisPages';
 import { MediasSitePage, MessagesSitePage, ProduitSitePage, SiteGestionPage } from '../pages/partagees/SiteGestionPages';
+import { RapportsPage } from '../pages/systeme/RapportsPage';
 import { RecherchePage } from '../pages/systeme/RecherchePage';
 import { NotificationsPage } from '../pages/systeme/NotificationsPage';
 import { TableauDeBordPage } from '../pages/systeme/TableauDeBordPage';
@@ -190,6 +191,7 @@ const PAGES_ESPACES: Record<string, PagesModule> = {
 
 /** Pages partagées (pages/partagees), servies sous /:activite/… dans chaque espace dont le menu les contient. */
 const PAGES_PARTAGEES: Record<string, PagesModule> = {
+  rapports: { liste: RapportsPage },
   produits: { liste: ProduitsPage, nouveau: ProduitNouveauPage, fiche: ProduitPage, modifier: ProduitModifierPage },
   'categories-produits': {
     liste: CategoriesProduitsPage,

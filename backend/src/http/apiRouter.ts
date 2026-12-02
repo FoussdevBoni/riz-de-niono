@@ -8,6 +8,7 @@ import { journalOperationRoutes } from '../modules/journal-operations/routes/jou
 import { parametreEntrepriseRoutes } from '../modules/parametres-entreprise/routes/parametreEntrepriseRoutes.js';
 import { rechercheRoutes } from '../modules/recherche/routes/rechercheRoutes.js';
 import { accueilRoutes } from '../modules/accueil/routes/accueilRoutes.js';
+import { rapportRoutes } from '../modules/rapports/routes/rapportRoutes.js';
 import { notificationRoutes } from '../modules/notifications/routes/notificationRoutes.js';
 import { sitePublicRoutes } from '../modules/site-web/routes/sitePublicRoutes.js';
 import { siteGestionRoutes } from '../modules/site-web/routes/siteGestionRoutes.js';
@@ -55,6 +56,7 @@ apiRouter.use('/parametres-entreprise', parametreEntrepriseRoutes);
 apiRouter.use('/recherche', rechercheRoutes);
 apiRouter.use('/notifications', notificationRoutes);
 apiRouter.use('/accueil', accueilRoutes);
+apiRouter.use('/rapports', rapportRoutes);
 apiRouter.use('/site', sitePublicRoutes);
 apiRouter.use('/site-gestion', siteGestionRoutes);
 apiRouter.use('/produits', produitRoutes);
