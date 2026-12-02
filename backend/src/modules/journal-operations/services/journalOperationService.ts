@@ -11,6 +11,8 @@ import { utilisateurService } from '../../utilisateurs/services/utilisateurServi
 import { JournalOperationModel } from '../models/journalOperationModel.js';
 import { ACTIONS_JOURNAL, type ActionJournal } from '../schemas/journalOperationSchema.js';
 
+import { messageEvenement } from './messageEvenement.js';
+
 export { ACTIONS_JOURNAL, type ActionJournal };
 
 export interface EvenementJournal {
@@ -25,6 +27,7 @@ export interface EvenementPublic {
   utilisateur_id: string | null;
   /** Nom de l'auteur ; null pour une opération du système. */
   auteur_nom: string | null;
+  message: string;
   action: ActionJournal;
   collection: string;
   document_id: string;
@@ -60,15 +63,19 @@ function collectionsVisibles(contexte: ContexteSession): string[] {
 async function formater(evenements: DocumentEvenement[]): Promise<EvenementPublic[]> {
   const auteurs = [...new Set(evenements.flatMap((evenement) => (evenement.utilisateur_id ? [String(evenement.utilisateur_id)] : [])))];
   const noms = await utilisateurService.lireNoms(auteurs);
-  return evenements.map((evenement) => ({
-    _id: String(evenement._id),
-    utilisateur_id: evenement.utilisateur_id ? String(evenement.utilisateur_id) : null,
-    auteur_nom: evenement.utilisateur_id ? (noms.get(String(evenement.utilisateur_id)) ?? null) : null,
-    action: evenement.action,
-    collection: evenement.collection,
-    document_id: String(evenement.document_id),
-    date_operation: evenement.date_operation,
-  }));
+  return evenements.map((evenement) => {
+    const auteur = evenement.utilisateur_id ? noms.get(String(evenement.utilisateur_id)) ?? null : null;
+    return {
+      _id: String(evenement._id),
+      utilisateur_id: evenement.utilisateur_id ? String(evenement.utilisateur_id) : null,
+      auteur_nom: auteur,
+      message: messageEvenement(evenement.action, evenement.collection, auteur ?? (evenement.utilisateur_id ? 'Un utilisateur' : 'Le système')),
+      action: evenement.action,
+      collection: evenement.collection,
+      document_id: String(evenement.document_id),
+      date_operation: evenement.date_operation,
+    };
+  });
 }
 
 /**

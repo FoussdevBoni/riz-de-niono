@@ -211,13 +211,18 @@ describe('Justificatifs de dépenses par l’API', () => {
 
 describe('Journal des opérations', () => {
   it('liste et détaille les événements avec leurs filtres', async () => {
+    const id = await creer('/depenses', depense({ site_id: ref.siteA, montant: '1200', libelle: `${prefixe} Journal` }));
+    attendu(await appel('POST', `/depenses/${id}/annulation`, jetonAdmin, { motif: 'Doublon' }), 200);
     const liste = attendu(await appel('GET', `/journal-operations?utilisateur_id=${idAdmin}&action=annulation&taille_page=100`, jetonAdmin), 200);
     assert.ok(liste.corps.items.length > 0);
     assert.ok(liste.corps.items.every((e: { action: string; utilisateur_id: string }) => e.action === 'annulation' && e.utilisateur_id === idAdmin));
-    const evenement = liste.corps.items[0];
+    const evenement = liste.corps.items.find((entree: { document_id: string }) => entree.document_id === id);
+    assert.ok(evenement);
     assert.equal(evenement.auteur_nom, 'Administrateur des tests');
+    assert.equal(evenement.message, 'Administrateur des tests a annulé une dépense.');
     const fiche = attendu(await appel('GET', `/journal-operations/${evenement._id}`, jetonAdmin), 200);
     assert.deepEqual(fiche.corps.origine, { collection: evenement.collection, document_id: evenement.document_id, module: evenement.collection });
+    assert.equal(fiche.corps.message, evenement.message);
     const periode = attendu(await appel('GET', '/journal-operations?date_debut=2000-01-01&date_fin=2000-12-31', jetonAdmin), 200);
     assert.equal(periode.corps.total, 0);
     attendu(await appel('GET', '/journal-operations?action=inconnue', jetonAdmin), 422, 'donnees_invalides');

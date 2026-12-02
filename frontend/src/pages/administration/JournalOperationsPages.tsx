@@ -9,7 +9,6 @@ import { EnTetePage } from '../../components/EnTetePage';
 import { EtatVide } from '../../components/EtatVide';
 import { FicheDonnees } from '../../components/FicheDonnees';
 import { Pagination } from '../../components/Pagination';
-import { PastilleStatut } from '../../components/PastilleStatut';
 import { SelectFiltre } from '../../components/SelectFiltre';
 import { useFiltresUrl } from '../../hooks/useFiltresUrl';
 import { useRequete } from '../../hooks/useRequete';
@@ -85,9 +84,7 @@ export function JournalOperationsPage() {
                   <thead>
                     <tr>
                       <th scope="col">Date</th>
-                      <th scope="col">Auteur</th>
-                      <th scope="col">Action</th>
-                      <th scope="col">Document</th>
+                      <th scope="col">Événement</th>
                       <th scope="col" className="colonne-actions">Actions</th>
                     </tr>
                   </thead>
@@ -97,13 +94,7 @@ export function JournalOperationsPage() {
                         <th scope="row">
                           <Link to={`${BASE}/${evenement._id}`}>{dateHeure.format(new Date(evenement.date_operation))}</Link>
                         </th>
-                        <td>{evenement.auteur_nom ?? <span className="texte-doux">Système</span>}</td>
-                        <td>
-                          <PastilleStatut libelle={LIBELLES_ACTIONS[evenement.action] ?? evenement.action} ton="information" />
-                        </td>
-                        <td>
-                          {LIBELLES_COLLECTIONS[evenement.collection] ?? evenement.collection}
-                        </td>
+                        <td>{evenement.message}</td>
                       </TableRow>
                     ))}
                   </tbody>
@@ -133,6 +124,7 @@ export function JournalOperationPage() {
           return (
             <FicheDonnees
               lignes={[
+                ['Événement', evenement.message],
                 ['Date', dateHeure.format(new Date(evenement.date_operation))],
                 ['Auteur', evenement.auteur_nom ?? 'Opération du système'],
                 ['Action', LIBELLES_ACTIONS[evenement.action] ?? evenement.action],

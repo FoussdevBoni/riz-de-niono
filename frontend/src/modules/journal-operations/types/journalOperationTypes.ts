@@ -19,6 +19,7 @@ export interface EvenementJournal {
   _id: string;
   utilisateur_id: string | null;
   auteur_nom: string | null;
+  message: string;
   action: ActionJournal;
   collection: string;
   document_id: string;
