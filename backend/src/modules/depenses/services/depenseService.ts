@@ -124,11 +124,10 @@ async function verifierSaisie(
   depense: Required<DonneesDepense>,
   { nouvelleUnite = true }: { nouvelleUnite?: boolean } = {},
 ): Promise<void> {
-  if (!depense.site_id && !couvreSiteOperation(contexte, null)) {
-    throw erreurs.accesRefuse('Votre périmètre ne couvre pas les opérations sans site.');
-  }
   if (!couvreActivite(contexte, depense.activite)) {
-    throw erreurs.accesRefuse(`Votre périmètre n'inclut pas l'activité ${depense.activite}.`);
+    throw erreurs.accesRefuse(depense.activite
+      ? `Votre périmètre n'inclut pas l'activité ${depense.activite}.`
+      : 'Votre périmètre ne couvre pas les dépenses générales.');
   }
   if (depense.activite === 'production') {
     if (!depense.site_id || !depense.campagne_id) {
@@ -151,6 +150,9 @@ async function verifierSaisie(
       });
     }
     if (nouvelleUnite) await uniteTransformationService.verifierUniteAttribuable(depense.unite_transformation_id);
+  }
+  if (!depense.site_id && !couvreSiteOperation(contexte, null)) {
+    throw erreurs.accesRefuse('Votre périmètre ne couvre pas les opérations sans site.');
   }
   if (depense.materiel_id) await materielService.verifierMaterielAttribuable(depense.materiel_id, depense.activite);
   await typeDepenseService.verifierTypeAttribuable(depense.type_depense_id);

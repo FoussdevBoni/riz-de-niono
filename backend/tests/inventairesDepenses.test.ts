@@ -275,6 +275,19 @@ describe('Types de dépenses et matériel', () => {
   });
 });
 
+it('A3 enregistre une dépense générale et applique le périmètre', async () => {
+  const type = attendu(await appel('POST', '/types-depenses', jetonAdmin, { code: `${prefixe}-GEN`, nom: 'Frais généraux' }), 201).corps;
+  const saisie = { type_depense_id: type._id, date_depense: '2026-07-10', montant: '1000', libelle: `${prefixe} Frais généraux` };
+  const depense = attendu(await appel('POST', '/depenses', jetonAdmin, saisie), 201).corps;
+  assert.equal(depense.activite, null);
+  assert.equal(depense.site_id, null);
+  attendu(await appel('GET', `/depenses/${depense._id}`, jetonTransfo), 404);
+  attendu(await appel('POST', '/depenses', jetonTransfo, saisie), 403);
+  const liste = attendu(await appel('GET', `/depenses?activite=general&type_depense_id=${type._id}`, jetonAdmin), 200).corps.items;
+  assert.ok(liste.some((item: { _id: string }) => item._id === depense._id));
+  attendu(await appel('POST', `/depenses/${depense._id}/validation`, jetonAdmin), 200);
+});
+
 describe('Dépenses', () => {
   const depenseProduction = (corps: Record<string, unknown> = {}) => ({
     activite: 'production', type_depense_id: ref.typeCarburant, date_depense: '2026-07-10', montant: '25000',

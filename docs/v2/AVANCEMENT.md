@@ -31,7 +31,7 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 - Nouveaux modules de permission : devis, conditionnements, avoirs, retours_fournisseurs, site_web, messages_site, rapports.
 - Achats : schéma préparé (format par ligne, quantités reçues/retournées, réceptions et retours en sous-documents) ; règlement validé dans une transaction (`enregistrerValideDansTransaction`).
 - A3 : l'API et les pages « Opérations générales » couvrent les achats et dépenses sans activité, avec un droit explicite sur l'utilisateur. Les règlements fournisseurs héritent du périmètre de l'achat. Le filtre `activite=general` cible ces opérations. Le formulaire utilisateur expose le droit. La migration 003 attribue le droit aux administrateurs existants sans écraser une attribution explicite.
-- Vérifications A3 : test ciblé des achats et règlements généraux réussi sur `riz_de_niono_v2_tests`. Migration 003 appliquée sur dev et tests après sauvegardes et contrôle des empreintes. Parcours des dépenses générales à vérifier de bout en bout.
+- Vérifications A3 : tests API des achats, règlements et dépenses générales réussis sur `riz_de_niono_v2_tests`. Migration 003 appliquée sur dev et tests après sauvegardes et contrôle des empreintes.
 - Démarrage de l'API rétabli après correction des sous-schémas Mongoose des conditionnements et des avoirs.
 - Réceptions d'achat par lots depuis la fiche. Les quantités, les entrées en stock valorisées et le journal sont enregistrés en une transaction. Le test ciblé vérifie le reliquat, le dépassement et l'absence d'entrée en double après reprise.
 - Choix du format dans les lignes d'achat. Le test ciblé vérifie le format du mouvement, la conversion en quantité de base et la valorisation. Les lignes existantes sans format utilisent le format d'origine.
@@ -41,6 +41,7 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 - Achats : achat complet (réception + paiement), retours fournisseurs.
 - Migration des droits (nouveaux modules dans les rôles existants).
 - Tests d'intégration des nouveaux parcours et non-régression complète. La suite commercialisation échoue dès l'ancienne attente de refus de modification après expédition, alors que la V2 autorise la modification avant livraison. Plusieurs assertions suivantes dépendent de la vente que ce test aurait dû créer. Reprendre cette suite avec des scénarios indépendants pour les réservations, les livraisons, les paiements et les avoirs.
+- Rejouer les suites Achats et Inventaires/Dépenses après les corrections du test de visibilité des achats sans site et de l'ordre de validation des dépenses de production. Les tests ciblés ajoutés après la première exécution ont réussi.
 - Dépenses payées en plusieurs fois, opérations agricoles sans campagne + rattachement, transformation enrichie (plusieurs sorties, mise en sacs, frais), valorisation des récoltes et régularisations, rapports.
 - Transverses : notifications, recherche globale, documents PDF, journal lisible, modèles de droits.
 - Site web : CMS, médias, messages, API publique `/api/v1/site`, frontend `site-web/`.
