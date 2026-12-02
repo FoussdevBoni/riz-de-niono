@@ -22,6 +22,7 @@ interface LigneSaisie {
   cle: number;
   nature: NatureLigne;
   produitId: string;
+  formatId: string;
   libelle: string;
   quantite: string;
   prix: string;
@@ -32,6 +33,7 @@ const nouvelleLigne = (valeurs: Partial<LigneSaisie> = {}): LigneSaisie => ({
   cle: ++compteur,
   nature: 'article',
   produitId: '',
+  formatId: '',
   libelle: '',
   quantite: '',
   prix: '',
@@ -83,6 +85,7 @@ export function AchatFormulaire({
           nouvelleLigne({
             nature: ligne.produit_id ? 'article' : 'prestation',
             produitId: ligne.produit_id ?? '',
+            formatId: ligne.format_id ?? '',
             libelle: ligne.libelle,
             quantite: decimalVersSaisie(ligne.quantite),
             prix: decimalVersSaisie(ligne.prix_unitaire),
@@ -109,7 +112,7 @@ export function AchatFormulaire({
     const nouveau = produits.find((produit) => produit._id === produitId);
     // Le libellé suit le produit tant qu'il n'a pas été personnalisé.
     const libelleAuto = !ligne.libelle || ligne.libelle === ancien?.nom;
-    changerLigne(ligne.cle, { produitId, libelle: libelleAuto ? (nouveau?.nom ?? '') : ligne.libelle });
+    changerLigne(ligne.cle, { produitId, formatId: '', libelle: libelleAuto ? (nouveau?.nom ?? '') : ligne.libelle });
   }
 
   function choisirSite(id: string) {
@@ -133,6 +136,7 @@ export function AchatFormulaire({
         lignes: lignes.map((ligne) => ({
           libelle: ligne.libelle.trim(),
           produit_id: ligne.nature === 'article' ? ligne.produitId || null : null,
+          format_id: ligne.nature === 'article' ? ligne.formatId || null : null,
           quantite: decimalSaisi(ligne.quantite) ?? '',
           prix_unitaire: decimalSaisi(ligne.prix) ?? '',
         })),
@@ -148,7 +152,7 @@ export function AchatFormulaire({
     'campagne_id',
     'unite_transformation_id',
     'lignes',
-    ...lignes.flatMap((_, index) => ['libelle', 'produit_id', 'quantite', 'prix_unitaire'].map((nom) => `lignes[${index}].${nom}`)),
+    ...lignes.flatMap((_, index) => ['libelle', 'produit_id', 'format_id', 'quantite', 'prix_unitaire'].map((nom) => `lignes[${index}].${nom}`)),
   ];
   const generale = erreurGenerale(champs);
   const complet =
@@ -219,7 +223,7 @@ export function AchatFormulaire({
                 libelleVide="Nature…"
                 options={NATURES}
                 value={ligne.nature}
-                onChange={(evenement) => changerLigne(ligne.cle, { nature: (evenement.target.value || 'article') as NatureLigne, produitId: '' })}
+                onChange={(evenement) => changerLigne(ligne.cle, { nature: (evenement.target.value || 'article') as NatureLigne, produitId: '', formatId: '' })}
               />
               {ligne.nature === 'article' ? (
                 <ChampSelection
@@ -241,8 +245,19 @@ export function AchatFormulaire({
                 erreur={erreurChamp(`lignes[${index}].libelle`)}
                 aide={ligne.nature === 'prestation' ? 'Par exemple : transport, labour à façon.' : undefined}
               />
+              {produit?.stockable && (
+                <ChampSelection
+                  libelle="Format"
+                  options={(produit.formats ?? []).filter((format) => format.actif || format._id === ligne.formatId)
+                    .map((format) => ({ valeur: format._id, libelle: format.libelle }))}
+                  libelleVide={`Format d’origine (${produit.unite_stock})`}
+                  value={ligne.formatId ?? ''}
+                  onChange={(evenement) => changerLigne(ligne.cle, { formatId: evenement.target.value })}
+                  erreur={erreurChamp(`lignes[${index}].format_id`)}
+                />
+              )}
               <ChampFormulaire
-                libelle={`Quantité${produit ? ` (${produit.unite_stock})` : ''}`}
+                libelle={`Quantité${produit && !ligne.formatId ? ` (${produit.unite_stock})` : ''}`}
                 inputMode="decimal"
                 value={ligne.quantite}
                 onChange={(evenement) => changerLigne(ligne.cle, { quantite: evenement.target.value })}

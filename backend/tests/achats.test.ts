@@ -147,6 +147,7 @@ after(async () => {
     ...(await idsDe('reglements_fournisseurs', { achat_id: { $in: achats } })),
     ...(await idsDe('operations_agricoles', { campagne_id: { $in: campagnes } })),
     ...(await idsDe('mouvements_stock', { produit_id: { $in: produits } })),
+    ...(await idsDe('formats_produits', { produit_id: { $in: produits } })),
   ];
   await base.collection('reglements_fournisseurs').deleteMany({ achat_id: { $in: achats } });
   await base.collection('achats').deleteMany({ _id: { $in: achats } });
@@ -377,6 +378,26 @@ it('V2 réceptionne par lots et ne rejoue pas les entrées de stock', async () =
   assert.deepEqual(mouvements.map((m: { quantite: string }) => Number(m.quantite)).sort(), [2, 3]);
 });
 
+it('V2 réceptionne dans le format acheté et valorise la quantité reçue', async () => {
+  const fournisseur = attendu(await appel('POST', '/fournisseurs', jetonAdmin, { nom: `${prefixe} Formats` }), 201).corps;
+  const format = attendu(await appel('POST', `/produits/${ref.engrais}/formats`, jetonAdmin, {
+    libelle: 'Lot de 10', contenance: '10',
+  }), 201).corps;
+  const achat = attendu(await creerAchat({
+    fournisseur_id: fournisseur._id,
+    lignes: [{ ...ligneEngrais('2', '5000'), format_id: format._id }],
+    site_id: ref.siteA,
+    campagne_id: ref.campagne,
+  }), 201).corps;
+  assert.equal(achat.lignes[0].format_id, format._id);
+  attendu(await appel('POST', `/achats/${achat._id}/validation`, jetonAdmin), 200);
+  attendu(await appel('POST', `/achats/${achat._id}/reception`, jetonAdmin), 200);
+  const [mouvement] = await mouvementsAchat(achat._id, ref.engrais);
+  assert.equal(mouvement.format_id, format._id);
+  assert.equal(Number(mouvement.quantite_base), 20);
+  assert.equal(Number(mouvement.valeur), 10000);
+});
+
 describe('Contrôles de saisie et périmètre', () => {
   it('contrôle les lignes et les rattachements selon l’activité', async () => {
     attendu(await creerAchat({ lignes: [] }), 422, 'donnees_invalides');
@@ -407,9 +428,9 @@ describe('Contrôles de saisie et périmètre', () => {
     attendu(await appel('GET', `/reglements-fournisseurs/${reglementB}`, jetonSiteA), 404, 'ressource_introuvable');
     attendu(await appel('POST', '/reglements-fournisseurs', jetonSiteA, { achat_id: achatB, date_paiement: '2026-06-20', montant: '1', mode: 'especes' }), 422, 'donnees_invalides');
     attendu(await creerAchat({ site_id: ref.siteB, lignes: [ligneTransport] }, jetonSiteA), 403, 'acces_refuse');
-    assert.equal(attendu(await appel('GET', `/achats/${achatSansSite}`, jetonSiteA), 200).corps._id, achatSansSite);
+    attendu(await appel('GET', `/achats/${achatSansSite}`, jetonSiteA), 404, 'ressource_introuvable');
     const visibles = attendu(await appel('GET', '/achats?taille_page=100', jetonSiteA), 200).corps.items;
-    assert.ok(visibles.every((a: { site_id: string | null }) => a.site_id === null || a.site_id === ref.siteA));
+    assert.ok(visibles.every((a: { site_id: string | null }) => a.site_id === ref.siteA));
     assert.ok(attendu(await appel('GET', '/reglements-fournisseurs?taille_page=100', jetonSiteA), 200).corps.items.every((r: { _id: string }) => r._id !== reglementB));
     const achatA = attendu(await creerAchat({ site_id: ref.siteA, lignes: [ligneEngrais('1')] }, jetonSiteA), 201);
     assert.equal(achatA.corps.site_id, ref.siteA);

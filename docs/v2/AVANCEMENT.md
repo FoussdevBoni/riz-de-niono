@@ -34,12 +34,13 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 - Vérifications A3 : test ciblé des achats et règlements généraux réussi sur `riz_de_niono_v2_tests`. Migration 003 appliquée sur dev et tests après sauvegardes et contrôle des empreintes. Parcours des dépenses générales à vérifier de bout en bout.
 - Démarrage de l'API rétabli après correction des sous-schémas Mongoose des conditionnements et des avoirs.
 - Réceptions d'achat par lots depuis la fiche. Les quantités, les entrées en stock valorisées et le journal sont enregistrés en une transaction. Le test ciblé vérifie le reliquat, le dépassement et l'absence d'entrée en double après reprise.
+- Choix du format dans les lignes d'achat. Le test ciblé vérifie le format du mouvement, la conversion en quantité de base et la valorisation. Les lignes existantes sans format utilisent le format d'origine.
 
 ## Reste à faire
 
-- Achats : sélection du format, achat complet (réception + paiement), retours fournisseurs.
+- Achats : achat complet (réception + paiement), retours fournisseurs.
 - Migration des droits (nouveaux modules dans les rôles existants).
-- Tests d'intégration des nouveaux parcours ; non-régression complète (les tests V1 de commandes/encaissements doivent être revus après les changements).
+- Tests d'intégration des nouveaux parcours et non-régression complète. La suite commercialisation échoue dès l'ancienne attente de refus de modification après expédition, alors que la V2 autorise la modification avant livraison. Plusieurs assertions suivantes dépendent de la vente que ce test aurait dû créer. Reprendre cette suite avec des scénarios indépendants pour les réservations, les livraisons, les paiements et les avoirs.
 - Dépenses payées en plusieurs fois, opérations agricoles sans campagne + rattachement, transformation enrichie (plusieurs sorties, mise en sacs, frais), valorisation des récoltes et régularisations, rapports.
 - Transverses : notifications, recherche globale, documents PDF, journal lisible, modèles de droits.
 - Site web : CMS, médias, messages, API publique `/api/v1/site`, frontend `site-web/`.
@@ -48,4 +49,4 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 
 ## Blocages
 
-Aucun.
+- Personal Pilot a affiché une page vide dans le navigateur intégré. La tâche du jour n'a pas pu être enregistrée.

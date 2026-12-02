@@ -8,6 +8,7 @@ export interface DocumentLigneAchat {
   ligne_id: Types.ObjectId;
   libelle: string;
   produit_id: Types.ObjectId | null;
+  format_id?: Types.ObjectId | null;
   quantite: Types.Decimal128;
   quantite_recue?: Types.Decimal128;
   prix_unitaire: Types.Decimal128;

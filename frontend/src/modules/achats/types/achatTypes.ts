@@ -8,6 +8,7 @@ export interface LigneAchat {
   libelle: string;
   /** null : prestation ou article non référencé (sans effet de stock). */
   produit_id: string | null;
+  format_id?: string | null;
   produit_nom?: string | null;
   quantite: string;
   quantite_recue: string;
@@ -44,6 +45,7 @@ export interface Achat {
 export interface LigneAchatSaisie {
   libelle: string;
   produit_id: string | null;
+  format_id?: string | null;
   produit_nom?: string | null;
   quantite: string;
   prix_unitaire: string;

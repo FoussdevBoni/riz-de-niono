@@ -155,7 +155,7 @@ function useReferencesAchat(profil: Profil | null, activite: Activite | 'general
   const production = activite === 'production' ? profil : null;
   return {
     fournisseurs: useFournisseursReference(profil),
-    produits: useProduitsReference(profil, activite === 'general' ? undefined : activite ?? undefined),
+    produits: useProduitsReference(profil, activite === 'general' ? undefined : activite ?? undefined, true),
     sites: useSitesReference(production),
     campagnes: useCampagnesReference(production),
     unites: useUnitesReference(activite === 'transformation' ? profil : null),

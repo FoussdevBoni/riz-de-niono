@@ -59,6 +59,7 @@ export const produitController = {
     const pagination = lireParametresPagination(query);
     const filtres = {
       categorie_id: lireFiltreObjectId(query, 'categorie_id'),
+      inclure_formats: query.inclure_formats === 'true',
       activite: lireFiltreValeur(query, 'activite', ACTIVITES),
     };
     reponse.json(await produitService.lister(lireSession(reponse), filtres, pagination));
@@ -91,14 +92,20 @@ export const produitController = {
   },
 
   async listerFormats(requete: Request, reponse: Response) {
-    reponse.json({ items: await formatProduitService.lister(lireIdentifiant(requete.params.id)) });
+    const produit = await produitService.consulter(lireSession(reponse), lireIdentifiant(requete.params.id));
+    reponse.json({ items: produit.formats });
   },
 
   async creerFormat(requete: Request, reponse: Response) {
-    reponse.status(201).json(await formatProduitService.creer(lireSession(reponse), lireIdentifiant(requete.params.id), lireDonneesFormat(requete.body)));
+    const contexte = lireSession(reponse);
+    const produit = await produitService.consulter(contexte, lireIdentifiant(requete.params.id));
+    reponse.status(201).json(await formatProduitService.creer(contexte, produit._id, lireDonneesFormat(requete.body)));
   },
 
   async modifierFormat(requete: Request, reponse: Response) {
-    reponse.json(await formatProduitService.modifier(lireSession(reponse), lireIdentifiant(requete.params.formatId), lireDonneesFormat(requete.body)));
+    const contexte = lireSession(reponse);
+    const produit = await produitService.consulter(contexte, lireIdentifiant(requete.params.id));
+    const format = await formatProduitService.lirePourProduit(produit._id, lireIdentifiant(requete.params.formatId));
+    reponse.json(await formatProduitService.modifier(contexte, format._id, lireDonneesFormat(requete.body)));
   },
 };

@@ -42,6 +42,7 @@ function lireLignes(donnees: Donnees): LigneAchatSaisie[] | undefined {
     return {
       libelle: obligatoire(lireChaine(ligne, 'libelle', { max: 200 }), champ('libelle')),
       produit_id: typeof ligne.produit_id === 'string' ? ligne.produit_id.toLowerCase() : null,
+      format_id: lireEffacable(ligne, 'format_id', lireObjectId) ?? null,
       quantite: obligatoire(lireQuantite(ligne, 'quantite'), champ('quantite')),
       prix_unitaire: obligatoire(lireDecimal(ligne, 'prix_unitaire'), champ('prix_unitaire')),
     };

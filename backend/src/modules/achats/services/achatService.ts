@@ -15,6 +15,7 @@ import { journalOperationService } from '../../journal-operations/services/journ
 import { campagneAgricoleService } from '../../production/campagnes-agricoles/services/campagneAgricoleService.js';
 import { siteProductionService } from '../../production/sites-production/services/siteProductionService.js';
 import { produitService } from '../../produits/services/produitService.js';
+import { formatProduitService } from '../../produits/services/formatProduitService.js';
 import { stockService } from '../../stock/services/stockService.js';
 import { uniteTransformationService } from '../../transformation/unites-transformation/services/uniteTransformationService.js';
 import type { Activite } from '../../utilisateurs/services/utilisateurService.js';
@@ -26,6 +27,7 @@ export { STATUTS_OPERATION, STATUTS_RECEPTION, type StatutOperation, type Statut
 export interface LigneAchatSaisie {
   libelle: string;
   produit_id: string | null;
+  format_id?: string | null;
   quantite: string;
   prix_unitaire: string;
 }
@@ -38,7 +40,7 @@ export interface AchatPublic {
   site_id: string | null;
   campagne_id: string | null;
   unite_transformation_id: string | null;
-  lignes: { ligne_id: string; libelle: string; produit_id: string | null; quantite: string; quantite_recue: string; prix_unitaire: string; montant: string }[];
+  lignes: { ligne_id: string; libelle: string; produit_id: string | null; format_id: string | null; quantite: string; quantite_recue: string; prix_unitaire: string; montant: string }[];
   montant_total: string;
   /** Somme des règlements validés. */
   montant_regle: string;
@@ -86,6 +88,7 @@ function formater(achat: DocumentAchat): AchatPublic {
         ligne_id: String(ligne.ligne_id),
         libelle: ligne.libelle,
         produit_id: versChaine(ligne.produit_id),
+        format_id: versChaine(ligne.format_id),
         quantite,
         quantite_recue: depuisDecimal(ligne.quantite_recue) ?? (achat.statut_reception === 'recu' && ligne.produit_id ? quantite : '0'),
         prix_unitaire: prixUnitaire,
@@ -118,6 +121,7 @@ function versLignes(lignes: readonly LigneAchatSaisie[]) {
     ligne_id: new Types.ObjectId(),
     libelle: ligne.libelle,
     produit_id: ligne.produit_id,
+    format_id: ligne.format_id ?? null,
     quantite: versDecimal(ligne.quantite),
     prix_unitaire: versDecimal(ligne.prix_unitaire),
   }));
@@ -165,7 +169,9 @@ async function verifierSaisie(
     throw erreurs.accesRefuse('Votre périmètre ne couvre pas les opérations sans site.');
   }
   if (!couvreActivite(contexte, achat.activite)) {
-    throw erreurs.accesRefuse(`Votre périmètre n'inclut pas l'activité ${achat.activite}.`);
+    throw erreurs.accesRefuse(achat.activite
+      ? `Votre périmètre n'inclut pas l'activité ${achat.activite}.`
+      : 'Votre périmètre ne couvre pas les achats généraux.');
   }
   if (achat.lignes.length === 0) {
     throw erreurs.donneesInvalides('Un achat contient au moins une ligne.', { champ: 'lignes' });
@@ -193,6 +199,12 @@ async function verifierSaisie(
     await uniteTransformationService.verifierUniteAttribuable(achat.unite_transformation_id);
   }
   for (const [index, ligne] of achat.lignes.entries()) {
+    if (ligne.format_id) {
+      const champ = `lignes[${index}].format_id`;
+      if (!ligne.produit_id) throw erreurs.donneesInvalides('Sélectionnez le produit associé au format.', { champ });
+      const format = await formatProduitService.lirePourProduit(ligne.produit_id, ligne.format_id, undefined, champ);
+      if (!format.actif) throw erreurs.donneesInvalides('Ce format est archivé.', { champ });
+    }
     if (ligne.produit_id) {
       await produitService.verifierProduitAchetable(ligne.produit_id, achat.activite, `lignes[${index}].produit_id`);
     }
@@ -203,6 +215,7 @@ function lignesSaisies(achat: DocumentAchat): LigneAchatSaisie[] {
   return achat.lignes.map((ligne) => ({
     libelle: ligne.libelle,
     produit_id: versChaine(ligne.produit_id),
+    format_id: versChaine(ligne.format_id),
     quantite: depuisDecimal(ligne.quantite)!,
     prix_unitaire: depuisDecimal(ligne.prix_unitaire)!,
   }));
@@ -431,6 +444,7 @@ export const achatService = {
           const quantite = quantites.get(ligneId);
           return quantite ? [{
             produit_id: String(l.produit_id),
+            format_id: versChaine(l.format_id),
             sens: 'entree' as const,
             quantite,
             ligne_id: ligneId,

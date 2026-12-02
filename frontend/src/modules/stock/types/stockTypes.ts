@@ -23,6 +23,7 @@ export interface StockProduit {
 
 /** Mouvement de stock (GET /mouvements-stock). */
 export interface MouvementStock {
+  format_id?: string | null;
   _id: string;
   produit_id: string;
   produit_nom?: string | null;

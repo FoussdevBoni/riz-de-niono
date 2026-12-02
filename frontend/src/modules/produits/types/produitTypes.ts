@@ -9,6 +9,7 @@ export interface Produit {
   unite_stock: string;
   activites: Activite[];
   stockable: boolean;
+  formats?: { _id: string; libelle: string; actif: boolean }[];
   prix_vente: string | null;
   actif: boolean;
   created_at: string;

@@ -129,7 +129,7 @@ function erreurCodeDejaUtilise() {
 export const produitService = {
   async lister(
     contexte: ContexteSession,
-    filtres: { categorie_id?: string; activite?: Activite },
+    filtres: { categorie_id?: string; activite?: Activite; inclure_formats?: boolean },
     pagination: ParametresPagination,
   ): Promise<PageResultats<ProduitPublic>> {
     if (filtres.activite && !contexte.activites.includes(filtres.activite)) {
@@ -144,7 +144,13 @@ export const produitService = {
       ProduitModel.find(filtre).sort({ nom: 1 }).skip(pagination.saut).limit(pagination.taille_page).lean<DocumentProduit[]>(),
       ProduitModel.countDocuments(filtre),
     ]);
-    return construirePage(produits.map(formater), total, pagination);
+    const formats = filtres.inclure_formats && produits.length
+      ? await formatProduitService.listerPourProduits(produits.map((produit) => String(produit._id)))
+      : undefined;
+    return construirePage(produits.map((produit) => {
+      const fiche = formater(produit);
+      return formats ? { ...fiche, formats: formats.get(fiche._id) ?? [] } : fiche;
+    }), total, pagination);
   },
 
   async consulter(contexte: ContexteSession, id: string): Promise<ProduitPublic> {

@@ -29,7 +29,7 @@ import { useMouvementsOrigine } from '../../modules/stock/hooks/useMouvementsOri
 import { LIBELLES_SENS } from '../../modules/stock/utils/libellesStock';
 import { useUnitesReference } from '../../modules/transformation/unites-transformation/hooks/useUnitesReference';
 import { codeErreur, detailsErreur, messageErreur } from '../../utils/erreurs';
-import { estNul, formaterDate, formaterMontant, formaterNombre, formaterQuantite } from '../../utils/formatage';
+import { estNul, formaterDate, formaterMontant, formaterQuantite } from '../../utils/formatage';
 
 type Action = 'valider' | 'receptionner' | 'annuler';
 
@@ -60,7 +60,7 @@ export function AchatPage() {
   const achat = requete.donnees;
   const enProduction = achat?.activite === 'production';
   const fournisseurs = optionsFournisseurs(useFournisseursReference(profil));
-  const produits = useProduitsReference(profil);
+  const produits = useProduitsReference(profil, undefined, true);
   const sites = optionsSites(useSitesReference(enProduction ? profil : null));
   const campagnes = optionsCampagnes(useCampagnesReference(enProduction ? profil : null));
   const unites = useUnitesReference(achat?.activite === 'transformation' ? profil : null);
@@ -222,7 +222,11 @@ export function AchatPage() {
                         <tr key={ligne.ligne_id}>
                           <th scope="row">{ligne.libelle}</th>
                           <td>{ligne.produit_id ? (article ? `${article.nom}${article.stockable ? '' : ' (non stocké)'}` : 'Article') : 'Prestation'}</td>
-                          <td className="nombre">{article ? formaterQuantite(ligne.quantite, article.unite_stock) : formaterNombre(ligne.quantite)}</td>
+                          <td className="nombre">
+                            {formaterQuantite(ligne.quantite, ligne.format_id
+                              ? article?.formats?.find((format) => format._id === ligne.format_id)?.libelle
+                              : article?.unite_stock)}
+                          </td>
                           <td className="nombre">{formaterMontant(ligne.prix_unitaire)}</td>
                           <td className="nombre">{formaterMontant(ligne.montant)}</td>
                         </tr>
@@ -301,7 +305,10 @@ export function AchatPage() {
                           </th>
                           <td>{produit(mouvement.produit_id)?.nom ?? mouvement.produit_nom ?? 'Produit hors catalogue'}</td>
                           <td className={mouvement.sens}>{LIBELLES_SENS[mouvement.sens]}</td>
-                          <td className="nombre">{formaterQuantite(mouvement.quantite, produit(mouvement.produit_id)?.unite_stock)}</td>
+                          <td className="nombre">
+                            {formaterQuantite(mouvement.quantite, produit(mouvement.produit_id)?.formats
+                              ?.find((format) => format._id === mouvement.format_id)?.libelle)}
+                          </td>
                           <td>{mouvement.annule_mouvement_id ? 'Contre-écriture (annulation)' : 'Réception'}</td>
                         </tr>
                       ))}
