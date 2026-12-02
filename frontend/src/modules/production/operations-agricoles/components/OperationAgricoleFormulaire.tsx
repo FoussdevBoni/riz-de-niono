@@ -1,3 +1,4 @@
+import { useSession } from '../../../authentification/hooks/useSession';
 import { useChampBrouillon } from '../../../../hooks/useChampBrouillon';
 import { type FormEvent } from 'react';
 import { Link } from 'react-router';
@@ -59,6 +60,8 @@ export function OperationAgricoleFormulaire({
   /** valider : enregistre puis valide le brouillon ; un refus de validation laisse le travail en brouillon. */
   onEnregistrer: (donnees: DonneesOperationAgricole, valider: boolean) => Promise<void>;
 }) {
+  const { profil } = useSession();
+  const siteFacultatif = profil?.perimetre_general === true;
   const [rattachement, setRattachement] = useChampBrouillon('rattachement', { campagneId: operation?.campagne_id ?? campagneInitiale ?? '', siteId: operation?.site_id ?? '' });
   const [typeId, setTypeId] = useChampBrouillon('typeId', operation?.type_operation_id ?? '');
   const [equipeId, setEquipeId] = useChampBrouillon('equipeId', operation?.equipe_id ?? '');
@@ -98,8 +101,8 @@ export function OperationAgricoleFormulaire({
     void executer(() =>
       onEnregistrer(
         {
-        campagne_id: rattachement.campagneId,
-        site_id: rattachement.siteId,
+        campagne_id: rattachement.campagneId || null,
+        site_id: rattachement.siteId || null,
         type_operation_id: typeId,
         equipe_id: equipeId || null,
         date_operation: date,
@@ -126,11 +129,11 @@ export function OperationAgricoleFormulaire({
   ];
   const generale = erreurGenerale(champsAffiches);
   const lignesCompletes = lignes.every((ligne) => ligne.produitId && ligne.quantite.trim());
-  const complet = Boolean(rattachement.campagneId && rattachement.siteId && typeId && date && lignesCompletes);
+  const complet = Boolean((rattachement.siteId || (siteFacultatif && !rattachement.campagneId)) && typeId && date && lignesCompletes);
   return (
     <form className="formulaire formulaire--carte" onSubmit={soumettre} noValidate>
       {generale && <Alerte ton="erreur">{generale}</Alerte>}
-      <ChampsCampagneSite
+      <ChampsCampagneSite campagneFacultative siteFacultatif={siteFacultatif}
         campagnes={campagnes}
         sites={sites}
         campagneId={rattachement.campagneId}

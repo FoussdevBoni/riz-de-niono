@@ -21,8 +21,9 @@ import { useProduitsReference } from '../../modules/produits/hooks/useProduitsRe
 import { messageStockInsuffisant } from '../../modules/stock/utils/messageStock';
 import { messageErreur } from '../../utils/erreurs';
 import { formaterDate, formaterMontant, formaterQuantite } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/commercialisation/commandes-clients';
+const BASE = cheminModule('commandes-clients');
 
 type Action = 'expedier' | 'livrer' | 'annuler';
 
@@ -101,7 +102,7 @@ export function CommandeClientPage() {
           commande && (
             <>
               {commande.vente_id && (
-                <Link to={`/commercialisation/ventes/${commande.vente_id}`} className="bouton">
+                <Link to={`${cheminModule('ventes')}/${commande.vente_id}`} className="bouton">
                   Voir la vente
                 </Link>
               )}
@@ -116,7 +117,7 @@ export function CommandeClientPage() {
                 </button>
               )}
               {ouverte && possedePermission(profil, 'encaissements', 'saisie') && (
-                <Link className="bouton bouton--secondaire" to={`/commercialisation/encaissements/nouveau?commande_id=${id}`}>Recevoir une avance</Link>
+                <Link className="bouton bouton--secondaire" to={`${cheminModule('encaissements')}/nouveau?commande_id=${id}`}>Recevoir une avance</Link>
               )}
               {ouverte && peutValider && (
                 <button type="button" className="bouton" onClick={() => setAction('livrer')}>
@@ -158,7 +159,7 @@ export function CommandeClientPage() {
                   ['Statut', <PastilleStatut key="statut" {...STATUTS_COMMANDE[fiche.statut]} />],
                   [
                     'Client',
-                    <Link key="client" to={`/commercialisation/clients/${fiche.client_id}`}>
+                    <Link key="client" to={`${cheminModule('clients')}/${fiche.client_id}`}>
                       {libelleReference(clients, fiche.client_id, 'Nom du client indisponible')}
                     </Link>,
                   ],
@@ -169,7 +170,7 @@ export function CommandeClientPage() {
                   ['Reste à payer sur les livraisons', formaterMontant(fiche.reste_a_payer)],
                   ['Expédiée le', fiche.expediee_at ? formaterDate(fiche.expediee_at) : null],
                   ['Livrée le', fiche.livree_at ? formaterDate(fiche.livree_at) : null],
-                  ['Vente', fiche.vente_id ? <Link key="vente" to={`/commercialisation/ventes/${fiche.vente_id}`}>Ouvrir la vente créée</Link> : null],
+                  ['Vente', fiche.vente_id ? <Link key="vente" to={`${cheminModule('ventes')}/${fiche.vente_id}`}>Ouvrir la vente créée</Link> : null],
                   ['Annulée le', fiche.annulee_at ? formaterDate(fiche.annulee_at) : null],
                   ['Motif d’annulation', fiche.motif_annulation],
                 ]}
@@ -217,7 +218,7 @@ export function CommandeClientPage() {
               <ul>{fiche.livraisons.map((livraison) => <li key={livraison._id}>
                 {livraison.reference} · {formaterDate(livraison.date_livraison)} · {formaterMontant(livraison.montant)}
                 {livraison.statut === 'annulee' ? ' · Annulée' : <>
-                  {' '}<Link to={`/commercialisation/ventes/${livraison.vente_id}`}>Voir la vente</Link>
+                  {' '}<Link to={`${cheminModule('ventes')}/${livraison.vente_id}`}>Voir la vente</Link>
                   {peutValider && <button type="button" className="bouton bouton--secondaire bouton--petit" onClick={() => setLivraisonAAnnuler(livraison._id)}>Annuler la livraison</button>}
                 </>}
               </li>)}</ul>

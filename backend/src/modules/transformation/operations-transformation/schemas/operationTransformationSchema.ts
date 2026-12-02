@@ -8,6 +8,10 @@ const resultatSchema = new Schema(
     ligne_id: { type: Schema.Types.ObjectId, required: true },
     produit_id: { type: Schema.Types.ObjectId, required: true },
     quantite: { type: Schema.Types.Decimal128, required: true },
+    format_id: { type: Schema.Types.ObjectId, default: null },
+    quantite_base: { type: Schema.Types.Decimal128 },
+    part_cout: { type: Schema.Types.Decimal128 },
+    statut_cout: { type: String, enum: ['connu', 'provisoire', 'inconnu'] },
   },
   { _id: false },
 );
@@ -19,6 +23,7 @@ export const operationTransformationSchema = new Schema(
     /** Produit consommé (paddy) et quantité réellement consommée, dans son unité de stock. */
     paddy_produit_id: { type: Schema.Types.ObjectId, required: true },
     quantite_paddy: { type: Schema.Types.Decimal128, required: true },
+    repartition_incomplete: { type: Boolean, default: false },
     resultats: { type: [resultatSchema], default: [] },
     /** Explication des pertes ou écarts constatés. */
     note_ecart: { type: String, default: null, trim: true },

@@ -28,6 +28,7 @@ import { useEspaceVente } from '../../modules/ventes/hooks/useEspaceVente';
 import { venteService } from '../../modules/ventes/services/venteService';
 import { pageCommerciale, pageVenteEspace } from '../../modules/ventes/utils/accesCommercial';
 import { formaterDate, formaterMontant, formaterNombre, formaterQuantite } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 type Action = 'valider' | 'annuler';
 
@@ -40,7 +41,7 @@ export function VentePage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
   const espace = useEspaceVente();
-  const base = `/${espace}/ventes`;
+  const base = `${cheminModule('ventes')}`;
   const messageInitial = useMessageNavigation();
   const [message, setMessage] = useState(messageInitial);
   const actionListe = useActionListe<Action>(['valider', 'annuler']);
@@ -88,12 +89,12 @@ export function VentePage() {
           vente && (
             <>
               {peutEncaisser && (
-                <Link to={`/${espace}/encaissements/nouveau?vente_id=${id}`} className="bouton">
+                <Link to={`${cheminModule('encaissements')}/nouveau?vente_id=${id}`} className="bouton">
                   Saisir un encaissement
                 </Link>
               )}
               {peutRetourner && (
-                <Link to={`/${espace}/retours-clients/nouveau?vente_id=${id}`} className="bouton bouton--secondaire">
+                <Link to={`${cheminModule('retours-clients')}/nouveau?vente_id=${id}`} className="bouton bouton--secondaire">
                   Saisir un retour
                 </Link>
               )}
@@ -131,7 +132,7 @@ export function VentePage() {
                   [
                     'Client',
                     pageVenteEspace(profil, espace, 'clients') ? (
-                      <Link key="client" to={`/${espace}/clients/${fiche.client_id}`}>
+                      <Link key="client" to={`${cheminModule('clients')}/${fiche.client_id}`}>
                         {libelleReference(clients, fiche.client_id, 'Nom du client indisponible')}
                       </Link>
                     ) : (
@@ -143,7 +144,7 @@ export function VentePage() {
                     'Origine',
                     fiche.commande_id ? (
                       pageCommerciale(profil, 'commandes_clients') ? (
-                        <Link key="commande" to={`/commercialisation/commandes-clients/${fiche.commande_id}`}>
+                        <Link key="commande" to={`${cheminModule('commandes-clients')}/${fiche.commande_id}`}>
                           Commande livrée
                         </Link>
                       ) : (
@@ -216,7 +217,7 @@ export function VentePage() {
                         <tr key={encaissement._id}>
                           <th scope="row">
                             {lienEncaissements ? (
-                              <Link to={`/${espace}/encaissements/${encaissement._id}`}>{formaterDate(encaissement.date_paiement)}</Link>
+                              <Link to={`${cheminModule('encaissements')}/${encaissement._id}`}>{formaterDate(encaissement.date_paiement)}</Link>
                             ) : (
                               formaterDate(encaissement.date_paiement)
                             )}
@@ -253,7 +254,7 @@ export function VentePage() {
                       {retours.map((retour) => (
                         <tr key={retour._id}>
                           <th scope="row">
-                            {lienRetours ? <Link to={`/${espace}/retours-clients/${retour._id}`}>{formaterDate(retour.date_retour)}</Link> : formaterDate(retour.date_retour)}
+                            {lienRetours ? <Link to={`${cheminModule('retours-clients')}/${retour._id}`}>{formaterDate(retour.date_retour)}</Link> : formaterDate(retour.date_retour)}
                           </th>
                           <td>
                             {retour.lignes
@@ -292,7 +293,7 @@ export function VentePage() {
                       {mouvements.map((mouvement) => (
                         <tr key={mouvement._id}>
                           <th scope="row">
-                            <Link to={`/${espace}/mouvements-stock/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
+                            <Link to={`${cheminModule('mouvements-stock')}/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
                           </th>
                           <td>{produit(mouvement.produit_id)?.nom ?? mouvement.produit_nom ?? 'Produit hors catalogue'}</td>
                           <td className={mouvement.sens}>{LIBELLES_SENS[mouvement.sens]}</td>

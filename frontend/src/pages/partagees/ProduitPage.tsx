@@ -7,23 +7,23 @@ import { BoutonArchivage } from '../../components/BoutonArchivage';
 import { EnTetePage } from '../../components/EnTetePage';
 import { FicheDonnees } from '../../components/FicheDonnees';
 import { PastilleStatut } from '../../components/PastilleStatut';
-import { useActiviteCourante } from '../../hooks/useActiviteCourante';
 import { useMessageNavigation } from '../../hooks/useMessageNavigation';
 import { libelleReference } from '../../hooks/useOptionsReference';
 import { useRequete } from '../../hooks/useRequete';
 import { useSession } from '../../modules/authentification/hooks/useSession';
 import { possedePermission } from '../../modules/authentification/utils/permissions';
 import { optionsCategories, useCategoriesReference } from '../../modules/categories-produits/hooks/useCategoriesReference';
+import { FormatsProduit } from '../../modules/produits/components/FormatsProduit';
 import { produitService } from '../../modules/produits/services/produitService';
 import { LIBELLES_ACTIVITES } from '../../modules/produits/utils/libellesProduits';
 import { formaterDate, formaterMontant } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 /** /:activite/produits/:id : fiche produit, modification et archivage avec le droit saisie. */
 export function ProduitPage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
-  const activite = useActiviteCourante();
-  const base = `/${activite}/produits`;
+  const base = `${cheminModule('produits')}`;
   const messageInitial = useMessageNavigation();
   const [message, setMessage] = useState(messageInitial);
   const requete = useRequete((signal) => produitService.consulter(id, signal), [id]);
@@ -71,16 +71,18 @@ export function ProduitPage() {
                 ['Unité de stock', fiche.unite_stock],
                 ['Usages', fiche.activites.map((code) => LIBELLES_ACTIVITES[code]).join(', ')],
                 ['Suivi en stock', fiche.stockable ? 'Oui' : 'Non'],
-                ['Prix de vente', fiche.prix_vente ? formaterMontant(fiche.prix_vente) : null],
+                ['Prix de vente (vrac ou unité)', fiche.prix_vente ? formaterMontant(fiche.prix_vente) : null],
+                ['Seuil d’alerte de stock', fiche.seuil_alerte ? `${fiche.seuil_alerte} ${fiche.unite_stock}` : null],
                 ['État', <PastilleStatut key="etat" libelle={fiche.actif ? 'Actif' : 'Archivé'} ton={fiche.actif ? 'succes' : 'neutre'} />],
                 ['Modifié le', formaterDate(fiche.updated_at)],
               ]}
             />
+            {fiche.stockable && <FormatsProduit produit={fiche} peutSaisir={peutSaisir} voirStock={possedePermission(profil, 'stock')} />}
             {fiche.stockable && possedePermission(profil, 'stock') && (
               <p className="section-fiche">
-                <Link to={`/${activite}/stock?produit_id=${fiche._id}`}>Stock disponible</Link>
+                <Link to={`${cheminModule('stock')}?produit_id=${fiche._id}`}>Stock disponible</Link>
                 {' · '}
-                <Link to={`/${activite}/mouvements-stock?produit_id=${fiche._id}`}>Mouvements de stock</Link>
+                <Link to={`${cheminModule('mouvements-stock')}?produit_id=${fiche._id}`}>Mouvements de stock</Link>
               </p>
             )}
           </>

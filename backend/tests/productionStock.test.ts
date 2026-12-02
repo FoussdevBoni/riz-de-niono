@@ -455,3 +455,61 @@ describe('Périmètre et clôture', () => {
     );
   });
 });
+
+
+it('V2 valide et rattache un travail agricole saisi sans campagne ni site', async () => {
+  const campagne = attendu(await appel('POST', '/campagnes-agricoles', jetonAdmin, {
+    code: `${prefixe}-RATT`, nom: 'Campagne de rattachement',
+    date_debut: '2026-06-01', date_fin: '2026-12-31', site_ids: [ref.siteA],
+  }), 201).corps;
+  attendu(await appel('POST', `/campagnes-agricoles/${campagne._id}/ouverture`, jetonAdmin), 200);
+  const saisie = { type_operation_id: ref.typeOperation, date_operation: '2026-07-10' };
+  attendu(await appel('POST', '/operations-agricoles', jetonSiteA, saisie), 403);
+  const operation = attendu(await appel('POST', '/operations-agricoles', jetonAdmin, saisie), 201).corps;
+  const chemin = `/operations-agricoles/${operation._id}`;
+  try {
+    assert.equal(operation.a_completer, true);
+    assert.equal(operation.site_id, null);
+    attendu(await appel('GET', chemin, jetonSiteA), 404);
+    const valide = attendu(await appel('POST', `${chemin}/validation`, jetonAdmin), 200).corps;
+    assert.equal(valide.statut, 'validee');
+    assert.equal(valide.a_completer, true);
+    const rattache = attendu(await appel('PATCH', `${chemin}/rattachement`, jetonAdmin, { campagne_id: campagne._id, site_id: ref.siteA }), 200).corps;
+    assert.equal(rattache.a_completer, false);
+    assert.equal(rattache.campagne_id, campagne._id);
+    assert.equal(rattache.validated_at, valide.validated_at);
+    attendu(await appel('GET', chemin, jetonSiteA), 200);
+  } finally {
+    await mongoose.connection.db?.collection('operations_agricoles').deleteOne({ _id: new mongoose.Types.ObjectId(operation._id) });
+    await mongoose.connection.db?.collection('journal_operations').deleteMany({ document_id: new mongoose.Types.ObjectId(operation._id) });
+  }
+});
+
+
+it('V2 rend disponible une récolte sans contexte et la rattache sans nouvelle entrée', async () => {
+  const campagne = attendu(await appel('POST', '/campagnes-agricoles', jetonAdmin, {
+    code: `${prefixe}-RECOLTE`, nom: 'Rattachement de récolte',
+    date_debut: '2026-06-01', date_fin: '2026-12-31', site_ids: [ref.siteA],
+  }), 201).corps;
+  attendu(await appel('POST', `/campagnes-agricoles/${campagne._id}/ouverture`, jetonAdmin), 200);
+  const avant = await solde(ref.paddy);
+  const production = attendu(await appel('POST', '/productions', jetonAdmin, {
+    produit_id: ref.paddy, date_recolte: '2026-07-10', quantite: '20',
+  }), 201).corps;
+  const chemin = `/productions/${production._id}`;
+  try {
+    attendu(await appel('GET', chemin, jetonSiteA), 404);
+    const validee = attendu(await appel('POST', `${chemin}/validation`, jetonAdmin), 200).corps;
+    assert.equal(validee.a_completer, true);
+    assert.equal(await solde(ref.paddy), avant + 20);
+    const rattachee = attendu(await appel('PATCH', `${chemin}/rattachement`, jetonAdmin, {
+      campagne_id: campagne._id, site_id: ref.siteA, superficie_recoltee_ha: '1.5',
+    }), 200).corps;
+    assert.equal(rattachee.a_completer, false);
+    assert.equal(rattachee.superficie_recoltee_ha, '1.5');
+    assert.equal(await solde(ref.paddy), avant + 20);
+  } finally {
+    await mongoose.connection.db?.collection('productions').deleteOne({ _id: new mongoose.Types.ObjectId(production._id) });
+    await mongoose.connection.db?.collection('journal_operations').deleteMany({ document_id: new mongoose.Types.ObjectId(production._id) });
+  }
+});

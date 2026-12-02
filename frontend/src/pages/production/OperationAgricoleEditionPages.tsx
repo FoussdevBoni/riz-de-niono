@@ -18,8 +18,9 @@ import { useSitesReference } from '../../modules/production/sites-production/hoo
 import { useTypesOperationsReference } from '../../modules/production/types-operations-agricoles/hooks/useTypesOperationsReference';
 import { useProduitsReference } from '../../modules/produits/hooks/useProduitsReference';
 import { useStocksDisponibles } from '../../modules/stock/hooks/useStocksDisponibles';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/production/operations-agricoles';
+const BASE = cheminModule('operations-agricoles');
 
 /** Listes de référence du formulaire, chacune chargée par le service de son module. */
 function useReferencesTravail(profil: Profil | null) {

@@ -16,8 +16,9 @@ import { SyntheseSite } from '../../modules/production/sites-production/componen
 import { siteProductionService } from '../../modules/production/sites-production/services/siteProductionService';
 import { useUtilisateursReference } from '../../modules/utilisateurs/hooks/useUtilisateursReference';
 import { formaterDate, formaterNombre } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/production/sites-production';
+const BASE = cheminModule('sites-production');
 
 /** /production/sites-production/:id : fiche du site, modification et archivage selon les droits. */
 export function SiteProductionPage() {

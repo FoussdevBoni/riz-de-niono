@@ -17,8 +17,9 @@ import { parametreEntrepriseService } from '../../modules/parametres-entreprise/
 import type { ParametresEntreprise } from '../../modules/parametres-entreprise/types/parametreEntrepriseTypes';
 import { formaterDate } from '../../utils/formatage';
 import { texteFacultatif } from '../../utils/saisie';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/administration/parametres-entreprise';
+const BASE = cheminModule('parametres-entreprise');
 
 /** /administration/parametres-entreprise : coordonnées et devise ; modification avec parametres_entreprise + administration. */
 export function ParametresEntreprisePage() {

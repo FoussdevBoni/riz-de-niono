@@ -12,4 +12,6 @@ export const venteService = {
   modifier: (id: string, donnees: DonneesVente) => clientHttp.patch<Vente>(`/ventes/${id}`, donnees),
   valider: (id: string) => clientHttp.post<Vente>(`/ventes/${id}/validation`),
   annuler: (id: string, motif: string) => clientHttp.post<Vente>(`/ventes/${id}/annulation`, { motif }),
+  /** Vente, mise en sacs, paiement et avoir en une seule transaction (POST /ventes/rapide). */
+  enregistrerRapide: (corps: unknown, cleIdempotence: string) => clientHttp.post<Vente>('/ventes/rapide', corps, { 'Idempotency-Key': cleIdempotence }),
 };

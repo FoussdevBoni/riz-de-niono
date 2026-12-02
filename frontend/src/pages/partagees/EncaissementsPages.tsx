@@ -33,13 +33,16 @@ import { SituationVenteCartes } from '../../modules/ventes/components/SituationV
 import { useVentesValidees } from '../../modules/ventes/hooks/useVentes';
 import { venteService } from '../../modules/ventes/services/venteService';
 import type { Vente } from '../../modules/ventes/types/venteTypes';
-import { espaceVente } from '../../modules/ventes/utils/accesCommercial';
 import { codeErreur, detailsErreur, messageErreur } from '../../utils/erreurs';
 import { formaterDate, formaterMontant } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
+import { FiltreActivite } from '../../components/FiltreActivite';
+import { useFiltreActivite } from '../../hooks/useActiviteCourante';
+import type { ActiviteVente } from '../../modules/ventes/types/venteTypes';
 
 /** Base des pages dans l'espace de vente ouvert (/production/encaissements ou /commercialisation/encaissements). */
 function useBase() {
-  return `/${useEspaceVente()}/encaissements`;
+  return `${cheminModule('encaissements')}`;
 }
 const FILTRES = ['vente_id', 'page'] as const;
 
@@ -55,7 +58,7 @@ export function EncaissementsPage() {
   const { profil } = useSession();
   const { filtres, definir, reinitialiser } = useFiltresUrl(FILTRES);
   const page = Number(filtres.page ?? 1);
-  const activite = useEspaceVente();
+  const activite = useFiltreActivite() as ActiviteVente | undefined;
   // Le filtre activite se combine avec vente_id depuis la fiche d'une vente.
   const requete = useRequete(
     (signal) => encaissementService.lister({ activite, vente_id: filtres.vente_id, page, taille_page: 25 }, signal),
@@ -78,9 +81,10 @@ export function EncaissementsPage() {
       />
       {filtres.vente_id && (
         <div className="barre-filtres">
+          <FiltreActivite activites={['production', 'commercialisation']} />
           <p className="texte-doux">
             Encaissements de la vente{' '}
-            {vente ? <Link to={`/${espaceVente(profil, vente.activite)}/ventes/${vente._id}`}>{libelleVente(vente)}</Link> : 'Vente indisponible'}
+            {vente ? <Link to={`${cheminModule('ventes')}/${vente._id}`}>{libelleVente(vente)}</Link> : 'Vente indisponible'}
           </p>
           <button type="button" className="bouton bouton--fantome-sombre" onClick={reinitialiser}>
             Tous les encaissements
@@ -172,7 +176,6 @@ export function EncaissementsPage() {
 function useEnregistrement(idExistant?: string) {
   const BASE = useBase();
   const navigate = useNavigationEdition();
-  const { profil } = useSession();
   const idCree = useRef<string | null>(idExistant ?? null);
   return async (donnees: DonneesEncaissement, valider: boolean, vente: Vente | undefined) => {
     let id = idCree.current;
@@ -186,7 +189,7 @@ function useEnregistrement(idExistant?: string) {
     if (valider) {
       await encaissementService.valider(id);
       if (vente) {
-        navigate(`/${espaceVente(profil, vente.activite)}/ventes/${vente._id}`, { state: { message: 'Encaissement validé : le solde de la vente est à jour.' } });
+        navigate(`${cheminModule('ventes')}/${vente._id}`, { state: { message: 'Encaissement validé : le solde de la vente est à jour.' } });
         return;
       }
     }
@@ -215,7 +218,7 @@ export function EncaissementNouveauPage() {
         commandeInitiale={commandeInitiale}
         clients={clients}
         peutValider={possedePermission(profil, 'encaissements', 'validation')}
-        retour={commandeInitiale ? `/commercialisation/commandes-clients/${commandeInitiale}` : venteChoisie ? `/${espaceVente(profil, venteChoisie.activite)}/ventes/${venteChoisie._id}` : BASE}
+        retour={commandeInitiale ? `${cheminModule('commandes-clients')}/${commandeInitiale}` : venteChoisie ? `${cheminModule('ventes')}/${venteChoisie._id}` : BASE}
         onEnregistrer={enregistrer}
       />
     </section>
@@ -309,8 +312,8 @@ export function EncaissementPage() {
               <FicheDonnees
                 lignes={[
                   ['Statut', <PastilleStatut key="statut" {...STATUTS_PRODUCTION[fiche.statut]} />],
-                  ['Vente', vente ? <Link key="vente" to={`/${espaceVente(profil, vente.activite)}/ventes/${vente._id}`}>Ouvrir la fiche de la vente</Link> : null],
-                  ['Commande', fiche.commande_id ? <Link key="commande" to={`/commercialisation/commandes-clients/${fiche.commande_id}`}>Voir la commande</Link> : null],
+                  ['Vente', vente ? <Link key="vente" to={`${cheminModule('ventes')}/${vente._id}`}>Ouvrir la fiche de la vente</Link> : null],
+                  ['Commande', fiche.commande_id ? <Link key="commande" to={`${cheminModule('commandes-clients')}/${fiche.commande_id}`}>Voir la commande</Link> : null],
                   ['Argent disponible', formaterMontant(fiche.montant_non_affecte)],
                   ['Montant', formaterMontant(fiche.montant)],
                   ['Date du paiement', formaterDate(fiche.date_paiement)],

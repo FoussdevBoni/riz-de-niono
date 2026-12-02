@@ -23,8 +23,9 @@ import { OPTIONS_STATUT_PRODUCTION, STATUTS_PRODUCTION } from '../../modules/pro
 import { optionsSites, useSitesReference } from '../../modules/production/sites-production/hooks/useSitesProduction';
 import { useTypesOperationsReference } from '../../modules/production/types-operations-agricoles/hooks/useTypesOperationsReference';
 import { formaterDate } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/production/operations-agricoles';
+const BASE = cheminModule('operations-agricoles');
 const FILTRES = ['campagne_id', 'site_id', 'statut', 'page'] as const;
 
 /** /production/operations-agricoles : travaux du périmètre, filtres campagne, site et statut. */

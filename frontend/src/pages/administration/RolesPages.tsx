@@ -24,8 +24,9 @@ import { RoleFormulaire } from '../../modules/roles/components/RoleFormulaire';
 import { roleService } from '../../modules/roles/services/roleService';
 import { ACTIONS, GROUPES_MODULES } from '../../modules/roles/types/roleTypes';
 import { formaterDate } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/administration/roles';
+const BASE = cheminModule('roles');
 const FILTRES = ['actif', 'page'] as const;
 const OPTIONS_ETAT = [
   { valeur: 'true', libelle: 'Actifs' },

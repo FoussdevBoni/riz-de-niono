@@ -4,7 +4,7 @@ export const LIBELLES_SENS: Record<SensMouvement, string> = { entree: 'Entrée',
 
 export const LIBELLES_ORIGINE: Record<TypeOrigine, string> = {
   production: 'Récolte',
-  operation_agricole: 'Opération agricole',
+  operation_agricole: 'Travaux agricoles',
   achat: 'Achat',
   operation_transformation: 'Transformation',
   vente: 'Vente',
@@ -12,6 +12,12 @@ export const LIBELLES_ORIGINE: Record<TypeOrigine, string> = {
   inventaire: 'Inventaire',
   manuel: 'Écriture manuelle',
   correction: 'Correction',
+  conditionnement: 'Mise en sacs',
+  livraison: 'Livraison',
+  reception_achat: 'Réception d’achat',
+  retour_fournisseur: 'Retour au fournisseur',
+  stock_initial: 'Stock de départ',
+  rattachement_produit: 'Rapprochement de produits',
 };
 
 export const OPTIONS_SENS = (Object.keys(LIBELLES_SENS) as SensMouvement[]).map((sens) => ({ valeur: sens, libelle: LIBELLES_SENS[sens] }));

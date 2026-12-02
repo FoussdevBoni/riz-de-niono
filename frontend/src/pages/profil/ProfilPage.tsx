@@ -2,13 +2,13 @@ import { Link } from 'react-router';
 
 import { EnTetePage } from '../../components/EnTetePage';
 import { useSession } from '../../modules/authentification/hooks/useSession';
-import { espacesActivites } from '../../navigation/menusNavigation';
+import { ACTIVITES } from '../../navigation/menusNavigation';
 
 /** /profil : informations de l'utilisateur connecté, rôle, activités et droits. */
 export function ProfilPage() {
   const { profil } = useSession();
   if (!profil) return null;
-  const activites = espacesActivites.filter((espace) => profil.activites.includes(espace.code)).map((espace) => espace.libelle);
+  const activites = ACTIVITES.filter((activite) => profil.activites.includes(activite.code)).map((activite) => activite.libelle);
   const modules = new Set(profil.permissions.map((permission) => permission.module));
 
   return (

@@ -14,8 +14,8 @@ const intrantSchema = new Schema(
 
 export const operationAgricoleSchema = new Schema(
   {
-    campagne_id: { type: Schema.Types.ObjectId, required: true },
-    site_id: { type: Schema.Types.ObjectId, required: true },
+    campagne_id: { type: Schema.Types.ObjectId, default: null },
+    site_id: { type: Schema.Types.ObjectId, default: null },
     type_operation_id: { type: Schema.Types.ObjectId, required: true },
     equipe_id: { type: Schema.Types.ObjectId, default: null },
     date_operation: { type: Date, required: true },

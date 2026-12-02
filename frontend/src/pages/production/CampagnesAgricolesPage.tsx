@@ -24,9 +24,10 @@ import { campagneAgricoleService } from '../../modules/production/campagnes-agri
 import { OPTIONS_STATUT_CAMPAGNE, STATUTS_CAMPAGNE } from '../../modules/production/campagnes-agricoles/utils/statutCampagne';
 import { couvreSites, useSitesReference } from '../../modules/production/sites-production/hooks/useSitesProduction';
 import { formaterDate } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 const FILTRES = ['statut', 'page'] as const;
-const BASE = '/production/campagnes-agricoles';
+const BASE = cheminModule('campagnes-agricoles');
 
 /** /production/campagnes-agricoles : campagnes visibles (partageant un site du périmètre), filtre statut. */
 export function CampagnesAgricolesPage() {

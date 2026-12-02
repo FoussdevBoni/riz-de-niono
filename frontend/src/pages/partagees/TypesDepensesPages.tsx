@@ -3,14 +3,14 @@ import { useParams } from 'react-router';
 import { ReferentielCreation, ReferentielModification } from '../../components/referentiel/ReferentielEdition';
 import { ReferentielFiche } from '../../components/referentiel/ReferentielFiche';
 import { ReferentielListe } from '../../components/referentiel/ReferentielListe';
-import { useActiviteCourante } from '../../hooks/useActiviteCourante';
 import { useSession } from '../../modules/authentification/hooks/useSession';
 import { possedePermission } from '../../modules/authentification/utils/permissions';
 import { typeDepenseService } from '../../modules/types-depenses/services/typeDepenseService';
 import { CODE_ENTRETIEN_MATERIEL } from '../../modules/types-depenses/types/typeDepenseTypes';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 function useBase() {
-  return `/${useActiviteCourante()}/types-depenses`;
+  return `${cheminModule('types-depenses')}`;
 }
 
 const estReference = (element: { code: string }) => element.code === CODE_ENTRETIEN_MATERIEL;

@@ -45,8 +45,8 @@ function lireIntrants(donnees: Donnees): IntrantSaisi[] | undefined {
 function lireDonnees(corps: unknown): DonneesOperationAgricole {
   const donnees = lireCorps(corps);
   return {
-    campagne_id: lireObjectId(donnees, 'campagne_id'),
-    site_id: lireObjectId(donnees, 'site_id'),
+    campagne_id: lireEffacable(donnees, 'campagne_id', lireObjectId),
+    site_id: lireEffacable(donnees, 'site_id', lireObjectId),
     type_operation_id: lireObjectId(donnees, 'type_operation_id'),
     equipe_id: lireEffacable(donnees, 'equipe_id', lireObjectId),
     date_operation: lireDate(donnees, 'date_operation'),
@@ -77,8 +77,8 @@ export const operationAgricoleController = {
     const donnees = lireDonnees(requete.body);
     const operation = await operationAgricoleService.creer(lireSession(reponse), {
       ...donnees,
-      campagne_id: obligatoire(donnees.campagne_id, 'campagne_id'),
-      site_id: obligatoire(donnees.site_id, 'site_id'),
+      campagne_id: donnees.campagne_id,
+      site_id: donnees.site_id,
       type_operation_id: obligatoire(donnees.type_operation_id, 'type_operation_id'),
       date_operation: obligatoire(donnees.date_operation, 'date_operation'),
     });
@@ -92,6 +92,15 @@ export const operationAgricoleController = {
 
   async valider(requete: Request, reponse: Response) {
     reponse.json(await operationAgricoleService.valider(lireSession(reponse), lireIdentifiant(requete.params.id)));
+  },
+
+  async rattacher(requete: Request, reponse: Response) {
+    const corps = lireCorps(requete.body);
+    reponse.json(await operationAgricoleService.rattacher(
+      lireSession(reponse), lireIdentifiant(requete.params.id),
+      obligatoire(lireObjectId(corps, 'campagne_id'), 'campagne_id'),
+      obligatoire(lireObjectId(corps, 'site_id'), 'site_id'),
+    ));
   },
 
   async annuler(requete: Request, reponse: Response) {

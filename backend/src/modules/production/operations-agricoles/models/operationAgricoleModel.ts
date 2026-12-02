@@ -11,8 +11,8 @@ export interface DocumentIntrant {
 
 export interface DocumentOperationAgricole {
   _id: Types.ObjectId;
-  campagne_id: Types.ObjectId;
-  site_id: Types.ObjectId;
+  campagne_id: Types.ObjectId | null;
+  site_id: Types.ObjectId | null;
   type_operation_id: Types.ObjectId;
   equipe_id: Types.ObjectId | null;
   date_operation: Date;

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { clientHttp } from '../../../api/clientHttp';
+import { depenseService } from '../services/depenseService';
 import { ChampFormulaire } from '../../../components/ChampFormulaire';
 import { ChampSelection } from '../../../components/ChampSelection';
 import { DialogueAction } from '../../../components/DialogueAction';
@@ -22,7 +22,6 @@ export function PaiementsDepense({ depense, peutValider, onChange }: {
   const [mode, setMode] = useState<ModePaiement>('especes');
   const [date, setDate] = useState(() => new Date().toLocaleDateString('sv-SE'));
   const [cle, setCle] = useState(() => crypto.randomUUID());
-  const url = `/depenses/${depense._id}/paiements`;
 
   if (depense.statut === 'brouillon') return null;
   return <section className="carte">
@@ -42,7 +41,7 @@ export function PaiementsDepense({ depense, peutValider, onChange }: {
     {ouvrir && <DialogueAction titre="Paiement de la dépense" libelleConfirmer="Enregistrer le paiement"
       onFermer={() => setOuvrir(false)} onConfirmer={async () => {
         try {
-          await clientHttp.post(url, { cle_idempotence: cle, date, mode, montant: decimalSaisi(montant) ?? '' });
+          await depenseService.ajouterPaiement(depense._id, { cle_idempotence: cle, date, mode, montant: decimalSaisi(montant) ?? '' });
         } catch (cause) {
           throw new Error(messageErreur(cause));
         }
@@ -57,7 +56,7 @@ export function PaiementsDepense({ depense, peutValider, onChange }: {
     </DialogueAction>}
     {aAnnuler && <DialogueAction titre="Annuler ce paiement ?" libelleConfirmer="Annuler le paiement" motif danger
       onFermer={() => setAAnnuler('')} onConfirmer={async (motif) => {
-        try { await clientHttp.post(`${url}/${aAnnuler}/annulation`, { motif }); }
+        try { await depenseService.annulerPaiement(depense._id, aAnnuler, motif); }
         catch (cause) { throw new Error(messageErreur(cause)); }
         setAAnnuler('');
         onChange();

@@ -1,19 +1,24 @@
 /**
- * Espaces métier, menus et module de permission de chaque page (documents 04 et 05).
- * Les menus et les gardes de routes utilisent la même définition : une URL ouverte directement
- * exige les mêmes droits que l'entrée de menu correspondante.
+ * Navigation unique de l'application de gestion (CDC V2 §09, docs/v2/02 §4).
+ * Production, transformation et commercialisation ne sont plus des espaces : l'activité est une donnée
+ * des opérations, utilisée en filtre. Menus, gardes de routes et adresses partagent cette définition :
+ * une URL ouverte directement exige les mêmes droits que l'entrée de menu correspondante.
  */
 import { possedeActivite, possedePermission } from '../modules/authentification/utils/permissions';
 import type { Activite, Profil } from '../modules/profil/types/profilTypes';
 
 export type CodeActivite = Activite;
+/** Activités exigées par un module : l'API applique les mêmes contrôles. */
+export type ExigenceActivite = Activite | Activite[] | 'general';
 
 export interface EntreeMenu {
   libelle: string;
-  /** Segment de route relatif à l'espace, avec des tirets (« reglements-fournisseurs »). */
+  /** Code stable du module dans l'interface (« reglements-fournisseurs ») ; sert de clé aux pages. */
   chemin: string;
-  /** Module dont la consultation est exigée (code de permission, document 03). */
+  /** Module dont la consultation est exigée (code de permission). */
   module: string;
+  /** Activité(s) exigée(s) par l'API pour ce module. */
+  activite?: ExigenceActivite;
 }
 
 export interface SectionMenu {
@@ -22,183 +27,274 @@ export interface SectionMenu {
   secondaire?: boolean;
 }
 
-export interface EspaceActivite {
-  code: CodeActivite;
+export interface GroupeMenu {
+  code: string;
   libelle: string;
-  /** Contexte de travail de l'espace (document 05). */
-  contexte: string;
   sections: SectionMenu[];
 }
 
-export const achatsEtDepenses: SectionMenu = {
-  titre: 'Achats et dépenses',
-  entrees: [
-    { libelle: 'Achats', chemin: 'achats', module: 'achats' },
-    { libelle: 'Règlements fournisseurs', chemin: 'reglements-fournisseurs', module: 'reglements_fournisseurs' },
-    { libelle: 'Dépenses', chemin: 'depenses', module: 'depenses' },
-  ],
-};
-
-const stock: SectionMenu = {
-  titre: 'Stock',
-  entrees: [
-    { libelle: 'Stock disponible', chemin: 'stock', module: 'stock' },
-    { libelle: 'Stock initial', chemin: 'stocks-initiaux', module: 'stock' },
-    { libelle: 'Conditionnements', chemin: 'conditionnements', module: 'conditionnements' },
-    { libelle: 'Mouvements de stock', chemin: 'mouvements-stock', module: 'stock' },
-    { libelle: 'Inventaires', chemin: 'inventaires', module: 'inventaires' },
-  ],
-};
-
-const materiel: EntreeMenu = { libelle: 'Matériel', chemin: 'materiels', module: 'materiels' };
-const clients: EntreeMenu = { libelle: 'Clients', chemin: 'clients', module: 'clients' };
-const fournisseurs: EntreeMenu = { libelle: 'Fournisseurs', chemin: 'fournisseurs', module: 'fournisseurs' };
-
-/** Catalogue commun : produits et nomenclatures utilisés par les saisies. */
-function catalogue(entrees: EntreeMenu[] = []): SectionMenu {
-  return {
-    titre: 'Catalogue',
-    secondaire: true,
-    entrees: [
-      { libelle: 'Produits', chemin: 'produits', module: 'produits' },
-      { libelle: 'Catégories de produits', chemin: 'categories-produits', module: 'categories_produits' },
-      ...entrees,
-      { libelle: 'Types de dépenses', chemin: 'types-depenses', module: 'types_depenses' },
-    ],
-  };
-}
-
-const ventes: EntreeMenu = { libelle: 'Ventes', chemin: 'ventes', module: 'ventes' };
-
 export const CHEMIN_TABLEAU_DE_BORD = 'tableau-de-bord';
 
-/**
- * Les sections suivent le sens métier de chaque activité : pilotage, opérations courantes, stock,
- * achats, puis ressources opérationnelles, partenaires et catalogue (aucune rubrique « réglages »).
- */
-export const espacesActivites: EspaceActivite[] = [
+/** Adresse de chaque module dans la navigation unique. */
+export const ADRESSES: Record<string, string> = {
+  ventes: '/ventes',
+  devis: '/ventes/devis',
+  'commandes-clients': '/ventes/commandes',
+  livraisons: '/ventes/livraisons',
+  clients: '/ventes/clients',
+  encaissements: '/ventes/paiements',
+  'retours-clients': '/ventes/retours',
+  avoirs: '/ventes/avoirs',
+  achats: '/achats',
+  fournisseurs: '/achats/fournisseurs',
+  'reglements-fournisseurs': '/achats/paiements',
+  stock: '/stock',
+  produits: '/stock/produits',
+  conditionnements: '/stock/mise-en-sacs',
+  'mouvements-stock': '/stock/mouvements',
+  inventaires: '/stock/inventaires',
+  'stocks-initiaux': '/stock/stock-initial',
+  'categories-produits': '/stock/categories',
+  depenses: '/depenses',
+  'types-depenses': '/depenses/types',
+  productions: '/production/recoltes',
+  'operations-agricoles': '/production/travaux',
+  'campagnes-agricoles': '/production/campagnes',
+  'sites-production': '/production/champs',
+  cultures: '/production/cultures',
+  'equipes-production': '/production/equipes',
+  'types-operations-agricoles': '/production/types-travaux',
+  'operations-transformation': '/transformation/operations',
+  'unites-transformation': '/transformation/ateliers',
+  'site-web': '/site-web',
+  'messages-site': '/site-web/messages',
+  'medias-site': '/site-web/medias',
+  rapports: '/rapports',
+  'parametres-entreprise': '/parametres/entreprise',
+  utilisateurs: '/parametres/utilisateurs',
+  roles: '/parametres/droits',
+  'journal-operations': '/parametres/journal',
+  materiels: '/parametres/materiel',
+};
+
+/** Adresse d'un module (liste) ; sous-chemin facultatif (« nouveau », identifiant…). */
+export function cheminModule(chemin: string, ...suite: (string | number)[]): string {
+  const base = ADRESSES[chemin];
+  if (!base) throw new Error(`Module de navigation inconnu : ${chemin}`);
+  return [base, ...suite.map(String)].join('/');
+}
+
+const VENTE: Activite[] = ['production', 'commercialisation'];
+
+export const groupesMenu: GroupeMenu[] = [
+  {
+    code: 'ventes',
+    libelle: 'Ventes',
+    sections: [
+      {
+        titre: 'Ventes',
+        entrees: [
+          { libelle: 'Ventes', chemin: 'ventes', module: 'ventes', activite: VENTE },
+          { libelle: 'Devis', chemin: 'devis', module: 'devis', activite: 'commercialisation' },
+          { libelle: 'Commandes', chemin: 'commandes-clients', module: 'commandes_clients', activite: 'commercialisation' },
+          { libelle: 'Clients', chemin: 'clients', module: 'clients', activite: VENTE },
+          { libelle: 'Paiements reçus', chemin: 'encaissements', module: 'encaissements', activite: VENTE },
+          { libelle: 'Retours', chemin: 'retours-clients', module: 'retours_clients', activite: VENTE },
+          { libelle: 'Avoirs', chemin: 'avoirs', module: 'avoirs' },
+        ],
+      },
+    ],
+  },
+  {
+    code: 'achats',
+    libelle: 'Achats',
+    sections: [
+      {
+        titre: 'Achats',
+        entrees: [
+          { libelle: 'Achats', chemin: 'achats', module: 'achats' },
+          { libelle: 'Fournisseurs', chemin: 'fournisseurs', module: 'fournisseurs' },
+          { libelle: 'Paiements aux fournisseurs', chemin: 'reglements-fournisseurs', module: 'reglements_fournisseurs' },
+        ],
+      },
+    ],
+  },
+  {
+    code: 'stock',
+    libelle: 'Produits et stocks',
+    sections: [
+      {
+        titre: 'Produits et stocks',
+        entrees: [
+          { libelle: 'Stock', chemin: 'stock', module: 'stock' },
+          { libelle: 'Produits', chemin: 'produits', module: 'produits' },
+          { libelle: 'Mettre en sacs', chemin: 'conditionnements', module: 'conditionnements' },
+          { libelle: 'Mouvements', chemin: 'mouvements-stock', module: 'stock' },
+          { libelle: 'Inventaires', chemin: 'inventaires', module: 'inventaires' },
+          { libelle: 'Stock de départ', chemin: 'stocks-initiaux', module: 'stock' },
+          { libelle: 'Catégories', chemin: 'categories-produits', module: 'categories_produits' },
+        ],
+      },
+    ],
+  },
+  {
+    code: 'depenses',
+    libelle: 'Dépenses',
+    sections: [
+      {
+        titre: 'Dépenses',
+        entrees: [
+          { libelle: 'Dépenses', chemin: 'depenses', module: 'depenses' },
+          { libelle: 'Types de dépenses', chemin: 'types-depenses', module: 'types_depenses' },
+        ],
+      },
+    ],
+  },
   {
     code: 'production',
     libelle: 'Production',
-    contexte: 'Site et campagne',
     sections: [
       {
-        titre: 'Pilotage',
-        entrees: [{ libelle: 'Tableau de bord', chemin: CHEMIN_TABLEAU_DE_BORD, module: 'tableau_de_bord_production' }],
-      },
-      {
-        titre: 'Campagne agricole',
+        titre: 'Production',
         entrees: [
-          { libelle: 'Campagnes agricoles', chemin: 'campagnes-agricoles', module: 'campagnes_agricoles' },
-          { libelle: 'Cultures', chemin: 'cultures', module: 'cultures' },
-          { libelle: 'Travaux agricoles', chemin: 'operations-agricoles', module: 'operations_agricoles' },
-          { libelle: 'Récoltes', chemin: 'productions', module: 'productions' },
+          { libelle: 'Récoltes', chemin: 'productions', module: 'productions', activite: 'production' },
+          { libelle: 'Travaux', chemin: 'operations-agricoles', module: 'operations_agricoles', activite: 'production' },
+          { libelle: 'Campagnes', chemin: 'campagnes-agricoles', module: 'campagnes_agricoles', activite: 'production' },
+          { libelle: 'Champs', chemin: 'sites-production', module: 'sites_production', activite: 'production' },
+          { libelle: 'Cultures', chemin: 'cultures', module: 'cultures', activite: 'production' },
+          { libelle: 'Équipes', chemin: 'equipes-production', module: 'equipes_production', activite: 'production' },
+          { libelle: 'Types de travaux', chemin: 'types-operations-agricoles', module: 'types_operations_agricoles', activite: 'production' },
         ],
       },
-      stock,
-      achatsEtDepenses,
-      {
-        titre: 'Ventes directes',
-        entrees: [
-          ventes,
-          // Ventes directes de la production : mêmes écrans qu'en commercialisation, sur les écritures de la production.
-          { libelle: 'Encaissements', chemin: 'encaissements', module: 'encaissements' },
-          { libelle: 'Retours clients', chemin: 'retours-clients', module: 'retours_clients' },
-        ],
-      },
-      {
-        titre: 'Ressources',
-        entrees: [
-          { libelle: 'Sites de production', chemin: 'sites-production', module: 'sites_production' },
-          { libelle: 'Équipes de production', chemin: 'equipes-production', module: 'equipes_production' },
-          materiel,
-        ],
-      },
-      { titre: 'Partenaires', entrees: [clients, fournisseurs] },
-      catalogue([{ libelle: 'Types de travaux agricoles', chemin: 'types-operations-agricoles', module: 'types_operations_agricoles' }]),
     ],
   },
   {
     code: 'transformation',
     libelle: 'Transformation',
-    contexte: 'Unité et période',
     sections: [
       {
-        titre: 'Pilotage',
-        entrees: [{ libelle: 'Tableau de bord', chemin: CHEMIN_TABLEAU_DE_BORD, module: 'tableau_de_bord_transformation' }],
-      },
-      {
         titre: 'Transformation',
-        entrees: [{ libelle: 'Opérations de transformation', chemin: 'operations-transformation', module: 'operations_transformation' }],
+        entrees: [
+          { libelle: 'Transformations', chemin: 'operations-transformation', module: 'operations_transformation', activite: 'transformation' },
+          { libelle: 'Ateliers', chemin: 'unites-transformation', module: 'unites_transformation', activite: 'transformation' },
+        ],
       },
-      stock,
-      achatsEtDepenses,
-      {
-        titre: 'Ressources',
-        entrees: [{ libelle: 'Unités de transformation', chemin: 'unites-transformation', module: 'unites_transformation' }, materiel],
-      },
-      { titre: 'Partenaires', entrees: [fournisseurs] },
-      catalogue(),
     ],
   },
   {
-    code: 'commercialisation',
-    libelle: 'Commercialisation',
-    contexte: 'Période et client',
+    code: 'site-web',
+    libelle: 'Site web',
     sections: [
       {
-        titre: 'Pilotage',
-        entrees: [{ libelle: 'Tableau de bord', chemin: CHEMIN_TABLEAU_DE_BORD, module: 'tableau_de_bord_commercialisation' }],
-      },
-      {
-        titre: 'Ventes',
+        titre: 'Site web',
         entrees: [
-          { libelle: 'Avoirs clients', chemin: 'avoirs', module: 'avoirs' },
-          { libelle: 'Devis', chemin: 'devis', module: 'devis' },
-          { libelle: 'Commandes clients', chemin: 'commandes-clients', module: 'commandes_clients' },
-          ventes,
-          { libelle: 'Encaissements', chemin: 'encaissements', module: 'encaissements' },
-          { libelle: 'Retours clients', chemin: 'retours-clients', module: 'retours_clients' },
+          { libelle: 'Pages et actualités', chemin: 'site-web', module: 'site_web' },
+          { libelle: 'Messages reçus', chemin: 'messages-site', module: 'messages_site' },
+          { libelle: 'Médias', chemin: 'medias-site', module: 'site_web' },
         ],
       },
-      stock,
-      achatsEtDepenses,
-      { titre: 'Partenaires', entrees: [clients, fournisseurs] },
-      { titre: 'Ressources', entrees: [materiel] },
-      catalogue(),
     ],
+  },
+  {
+    code: 'rapports',
+    libelle: 'Rapports',
+    sections: [{ titre: 'Rapports', entrees: [{ libelle: 'Résultats et analyses', chemin: 'rapports', module: 'rapports' }] }],
   },
 ];
 
-export const menuAdministration: SectionMenu = {
-  titre: 'Administration',
+/** Zone secondaire : paramètres, utilisateurs, droits, journal et matériel commun. */
+export const menuParametres: SectionMenu = {
+  titre: 'Paramètres',
+  secondaire: true,
   entrees: [
+    { libelle: "L'entreprise", chemin: 'parametres-entreprise', module: 'parametres_entreprise' },
     { libelle: 'Utilisateurs', chemin: 'utilisateurs', module: 'utilisateurs' },
-    { libelle: 'Rôles et permissions', chemin: 'roles', module: 'roles' },
-    { libelle: 'Site web', chemin: 'site-web', module: 'site_web' },
-    { libelle: 'Messages du site', chemin: 'messages-site', module: 'messages_site' },
-    { libelle: 'Journal des opérations', chemin: 'journal-operations', module: 'journal_operations' },
-    { libelle: "Paramètres de l'entreprise", chemin: 'parametres-entreprise', module: 'parametres_entreprise' },
+    { libelle: 'Droits d’accès', chemin: 'roles', module: 'roles' },
+    { libelle: 'Historique des opérations', chemin: 'journal-operations', module: 'journal_operations' },
+    { libelle: 'Matériel', chemin: 'materiels', module: 'materiels' },
   ],
 };
 
-export function trouverEspace(code: string | undefined): EspaceActivite | undefined {
-  return espacesActivites.find((espace) => espace.code === code);
+export function toutesLesEntrees(): EntreeMenu[] {
+  return [...groupesMenu.flatMap((g) => g.sections.flatMap((s) => s.entrees)), ...menuParametres.entrees];
 }
 
-/** Espaces dont l'activité appartient au périmètre de l'utilisateur. */
-export function espacesAutorises(profil: Profil | null): EspaceActivite[] {
-  return espacesActivites.filter((espace) => possedeActivite(profil, espace.code));
+export function trouverEntree(chemin: string): EntreeMenu | undefined {
+  return toutesLesEntrees().find((entree) => entree.chemin === chemin);
 }
 
-/** Sections d'un menu réduites aux entrées que l'utilisateur peut consulter (sections vides retirées). */
+/** Vrai si le périmètre de l'utilisateur satisfait l'exigence d'activité. */
+export function satisfaitActivite(profil: Profil | null, exigence: ExigenceActivite | undefined): boolean {
+  if (!exigence) return true;
+  if (exigence === 'general') return Boolean(profil?.perimetre_general);
+  const liste = Array.isArray(exigence) ? exigence : [exigence];
+  return liste.some((activite) => possedeActivite(profil, activite));
+}
+
+export function entreeAutorisee(profil: Profil | null, entree: EntreeMenu): boolean {
+  return satisfaitActivite(profil, entree.activite) && possedePermission(profil, entree.module);
+}
+
+/** Sections réduites aux entrées autorisées (sections vides retirées). */
 export function filtrerSections(profil: Profil | null, sections: SectionMenu[]): SectionMenu[] {
   return sections
-    .map((section) => ({ ...section, entrees: section.entrees.filter((entree) => possedePermission(profil, entree.module)) }))
+    .map((section) => ({ ...section, entrees: section.entrees.filter((entree) => entreeAutorisee(profil, entree)) }))
     .filter((section) => section.entrees.length > 0);
 }
+
+/** Groupes visibles par l'utilisateur. */
+export function groupesAutorises(profil: Profil | null): GroupeMenu[] {
+  return groupesMenu
+    .map((groupe) => ({ ...groupe, sections: filtrerSections(profil, groupe.sections) }))
+    .filter((groupe) => groupe.sections.length > 0);
+}
+
+/** Groupe et entrée correspondant à une adresse (fil d'Ariane, menu actif). */
+export function localiser(pathname: string): { groupe?: GroupeMenu; entree?: EntreeMenu } {
+  let meilleure: { entree: EntreeMenu; longueur: number } | undefined;
+  for (const entree of toutesLesEntrees()) {
+    const adresse = ADRESSES[entree.chemin];
+    if (adresse && (pathname === adresse || pathname.startsWith(`${adresse}/`)) && adresse.length > (meilleure?.longueur ?? 0)) {
+      meilleure = { entree, longueur: adresse.length };
+    }
+  }
+  const entree = meilleure?.entree;
+  const groupe = entree ? groupesMenu.find((g) => g.sections.some((s) => s.entrees.includes(entree))) : undefined;
+  return { groupe, entree };
+}
+
+/** Activités de l'utilisateur, pour les filtres et les choix proposés dans les formulaires. */
+export const ACTIVITES: { code: Activite; libelle: string }[] = [
+  { code: 'production', libelle: 'Production' },
+  { code: 'transformation', libelle: 'Transformation' },
+  { code: 'commercialisation', libelle: 'Commercialisation' },
+];
 
 /** Page d'entrée commune après connexion. */
 export function destinationAccueil(): string {
   return '/';
+}
+
+const ANCIENS_ESPACES = ['production', 'transformation', 'commercialisation', 'general', 'administration'];
+const ANCIENS_CHEMINS: Record<string, string> = { 'site-web': 'site-web', 'messages-site': 'messages-site' };
+
+/**
+ * Redirection des adresses V1 « /:activite/<module>/… » vers la navigation unique ; le segment d'activité
+ * devient un filtre (?activite=). Renvoie null si l'adresse n'est pas une ancienne adresse connue.
+ */
+export function redirectionAncienneUrl(pathname: string, search: string): string | null {
+  const [, espace, chemin, ...suite] = pathname.split('/');
+  if (!espace || !ANCIENS_ESPACES.includes(espace)) return null;
+  if (!chemin || chemin === CHEMIN_TABLEAU_DE_BORD) {
+    return ['production', 'transformation', 'commercialisation'].includes(espace) ? `/?activite=${espace}` : '/';
+  }
+  const cle = ANCIENS_CHEMINS[chemin] ?? chemin;
+  if (!ADRESSES[cle]) return null;
+  if (suite[0] === 'medias' && cle === 'site-web') return ADRESSES['medias-site']!;
+  const parametres = new URLSearchParams(search);
+  if (['production', 'transformation', 'commercialisation', 'general'].includes(espace) && !parametres.has('activite') && !ADRESSES[cle]!.startsWith(`/${espace}`)) {
+    parametres.set('activite', espace);
+  }
+  const requete = parametres.toString();
+  return `${[ADRESSES[cle], ...suite].join('/')}${requete ? `?${requete}` : ''}`;
 }

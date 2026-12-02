@@ -7,6 +7,10 @@ export interface DocumentResultatTransformation {
   ligne_id: Types.ObjectId;
   produit_id: Types.ObjectId;
   quantite: Types.Decimal128;
+  format_id?: Types.ObjectId | null;
+  quantite_base?: Types.Decimal128;
+  part_cout?: Types.Decimal128;
+  statut_cout?: 'connu' | 'provisoire' | 'inconnu';
 }
 
 export interface DocumentOperationTransformation {
@@ -15,6 +19,7 @@ export interface DocumentOperationTransformation {
   date_operation: Date;
   paddy_produit_id: Types.ObjectId;
   quantite_paddy: Types.Decimal128;
+  repartition_incomplete?: boolean;
   resultats: DocumentResultatTransformation[];
   note_ecart: string | null;
   statut: StatutOperation;

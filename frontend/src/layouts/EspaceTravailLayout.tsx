@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   Banknote,
+  BarChart3,
   Bell,
   Boxes,
   CalendarDays,
@@ -11,23 +12,32 @@ import {
   Contact,
   Ellipsis,
   Factory,
+  FileText,
+  Globe,
   History,
   House,
+  Image,
   LayoutDashboard,
   ListChecks,
   ListTree,
   LogOut,
+  Mail,
   MapPin,
   Package,
+  PackageOpen,
+  PackagePlus,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
   Receipt,
+  Search,
   Settings,
   ShieldCheck,
   ShoppingBasket,
   ShoppingCart,
   Sprout,
   Tags,
+  Ticket,
   Tractor,
   Truck,
   Undo2,
@@ -44,64 +54,55 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { Alerte } from '../components/Alerte';
 import { useLibellesColonnes } from '../hooks/useLibellesColonnes';
 import { useSession } from '../modules/authentification/hooks/useSession';
-import type { Activite } from '../modules/profil/types/profilTypes';
-import { achatsEtDepenses, espacesAutorises, filtrerSections, menuAdministration, type EntreeMenu, type SectionMenu } from '../navigation/menusNavigation';
+import { useNotificationsNonLues } from '../modules/notifications/hooks/useNotificationsNonLues';
+import { actionsRapides } from '../navigation/actionsRapides';
+import { ADRESSES, filtrerSections, groupesAutorises, localiser, menuParametres, toutesLesEntrees, type EntreeMenu, type SectionMenu } from '../navigation/menusNavigation';
 import { confirmationEdition, consommerRetour, originesEdition, retourEdition } from '../utils/retourEdition';
 
 const ICONES: Record<string, LucideIcon> = {
-  'achats': ShoppingBasket,
+  achats: ShoppingBasket,
+  avoirs: Ticket,
   'campagnes-agricoles': CalendarDays,
   'categories-produits': Tags,
-  'clients': Contact,
+  clients: Contact,
   'commandes-clients': ClipboardList,
-  'cultures': Sprout,
-  'depenses': Receipt,
-  'encaissements': Wallet,
+  conditionnements: PackagePlus,
+  cultures: Sprout,
+  depenses: Receipt,
+  devis: FileText,
+  encaissements: Wallet,
   'equipes-production': Users,
-  'fournisseurs': Truck,
-  'inventaires': ListChecks,
+  fournisseurs: Truck,
+  inventaires: ListChecks,
   'journal-operations': History,
-  'materiels': Wrench,
+  materiels: Wrench,
+  'medias-site': Image,
+  'messages-site': Mail,
   'mouvements-stock': ArrowLeftRight,
   'operations-agricoles': Tractor,
   'operations-transformation': Factory,
   'parametres-entreprise': Settings,
-  'productions': Wheat,
-  'produits': Boxes,
+  productions: Wheat,
+  produits: Boxes,
+  rapports: BarChart3,
   'reglements-fournisseurs': Banknote,
   'retours-clients': Undo2,
-  'roles': ShieldCheck,
+  roles: ShieldCheck,
+  'site-web': Globe,
   'sites-production': MapPin,
-  'stock': Package,
-  'tableau-de-bord': LayoutDashboard,
+  stock: Package,
+  'stocks-initiaux': PackageOpen,
   'types-depenses': ListTree,
   'types-operations-agricoles': ListTree,
   'unites-transformation': Factory,
-  'utilisateurs': UserRound,
-  'ventes': ShoppingCart,
+  utilisateurs: UserRound,
+  ventes: ShoppingCart,
 };
 
-/** Destinations de la barre inférieure mobile, par ordre de priorité. */
-const PRINCIPAUX: Record<Activite, string[]> = {
-  production: ['tableau-de-bord', 'operations-agricoles', 'productions'],
-  transformation: ['tableau-de-bord', 'operations-transformation', 'stock'],
-  commercialisation: ['tableau-de-bord', 'commandes-clients', 'ventes'],
-};
-
-const LIBELLES_COURTS: Record<string, string> = {
-  'tableau-de-bord': 'Accueil',
-  'operations-agricoles': 'Travaux',
-  'operations-transformation': 'Opérations',
-  'commandes-clients': 'Commandes',
-  'campagnes-agricoles': 'Campagnes',
-  stock: 'Stock',
-  'mouvements-stock': 'Mouvements',
-  'reglements-fournisseurs': 'Règlements',
-  'unites-transformation': 'Unités',
-  roles: 'Rôles',
-  'journal-operations': 'Journal',
-  'parametres-entreprise': 'Paramètres',
-};
+/** Adresses préfixes d'autres adresses (/ventes, /achats…) : actives seulement sur leur liste et leurs fiches. */
+const ADRESSES_PREFIXES = new Set(
+  Object.values(ADRESSES).filter((adresse) => Object.values(ADRESSES).some((autre) => autre !== adresse && autre.startsWith(`${adresse}/`))),
+);
 
 function initiales(nom: string | undefined): string {
   return (nom ?? '?')
@@ -112,23 +113,26 @@ function initiales(nom: string | undefined): string {
     .join('');
 }
 
-function LienNavigation({ entree, base, court = false }: { entree: EntreeMenu; base: string; court?: boolean }) {
-  const Icone = court && entree.chemin === 'tableau-de-bord' ? House : ICONES[entree.chemin] ?? LayoutDashboard;
-  const libelle = court ? LIBELLES_COURTS[entree.chemin] ?? entree.libelle : entree.libelle;
-
+function LienNavigation({ entree }: { entree: EntreeMenu }) {
+  const Icone = ICONES[entree.chemin] ?? LayoutDashboard;
+  const adresse = ADRESSES[entree.chemin]!;
+  const { pathname } = useLocation();
+  // /ventes reste actif sur /ventes/123 mais pas sur /ventes/devis.
+  const autreEntree = ADRESSES_PREFIXES.has(adresse)
+    && toutesLesEntrees().some((autre) => autre !== entree && ADRESSES[autre.chemin]!.startsWith(`${adresse}/`) && pathname.startsWith(ADRESSES[autre.chemin]!));
   return (
-    <NavLink className="menu__lien" title={entree.libelle} aria-label={court ? entree.libelle : undefined} to={`${base}/${entree.chemin}`}>
+    <NavLink className={({ isActive }) => `menu__lien${isActive && !autreEntree ? ' active' : ''}`} title={entree.libelle} to={adresse} end={false}>
       <Icone aria-hidden="true" size={18} strokeWidth={1.9} />
-      <span>{libelle}</span>
+      <span>{entree.libelle}</span>
     </NavLink>
   );
 }
 
-function SectionNavigation({ section, base }: { section: SectionMenu; base: string }) {
+function SectionNavigation({ section }: { section: SectionMenu }) {
   return (
     <div className="navigation-section">
       <p className="navigation-section__titre">{section.titre}</p>
-      {section.entrees.map((entree) => <LienNavigation key={entree.chemin} entree={entree} base={base} />)}
+      {section.entrees.map((entree) => <LienNavigation key={entree.chemin} entree={entree} />)}
     </div>
   );
 }
@@ -139,32 +143,30 @@ export function EspaceTravailLayout() {
   const { pathname, search } = useLocation();
   const contenu = useRef<HTMLElement>(null);
   const panneau = useRef<HTMLDialogElement>(null);
+  const panneauAjout = useRef<HTMLDialogElement>(null);
   const compte = useRef<HTMLDetailsElement>(null);
   const titrePlus = useId();
-  const [compact, definirCompact] = useState(() => localStorage.getItem('riz-sidebar-compact') === 'true');
+  const titreAjout = useId();
+  const [compact, definirCompact] = useState(() => {
+    try {
+      return localStorage.getItem('riz-sidebar-compact') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [plus, setPlus] = useState(false);
   useLibellesColonnes(contenu);
+  const nonLues = useNotificationsNonLues(Boolean(profil), pathname);
+  const libelleNotifications = nonLues ? `Notifications (${nonLues} non lue${nonLues > 1 ? 's' : ''})` : 'Notifications';
 
-  const espaces = espacesAutorises(profil);
-  const espace = espaces.find(({ code }) => pathname.split('/')[1] === code);
-  const administration = filtrerSections(profil, [menuAdministration]);
-  const dansAdministration = pathname.startsWith('/administration');
-  const dansGeneral = pathname.startsWith('/general/');
-  const general = profil?.perimetre_general ? filtrerSections(profil, [{ ...achatsEtDepenses, titre: 'Opérations générales' }]) : [];
-  const sections = espace ? filtrerSections(profil, espace.sections) : dansAdministration ? administration : dansGeneral ? general : [];
-  const base = espace ? `/${espace.code}` : dansGeneral ? '/general' : '/administration';
-  const entrees = sections.flatMap((section) => section.entrees).filter(({ chemin }) => chemin !== 'tableau-de-bord');
-
-  const priorites = espace ? PRINCIPAUX[espace.code] : [];
-  const raccourcis = priorites
-    .flatMap((chemin) => entrees.filter((entree) => entree.chemin === chemin))
-    .concat(entrees.filter(({ chemin }) => !priorites.includes(chemin)))
-    .slice(0, 2);
-
-  const segment = pathname.split('/')[2];
-  const sectionCourante = sections.find((section) => section.entrees.some(({ chemin }) => chemin === segment));
-  const entreeCourante = sectionCourante?.entrees.find(({ chemin }) => chemin === segment);
-  const libelleEspace = espace?.libelle ?? (dansAdministration ? 'Administration' : dansGeneral ? 'Opérations générales' : 'Espace de travail');
+  const groupes = groupesAutorises(profil);
+  const parametres = filtrerSections(profil, [menuParametres]);
+  const actions = actionsRapides(profil);
+  const { groupe: groupeCourant, entree: entreeCourante } = localiser(pathname);
+  const dansParametres = pathname.startsWith('/parametres') || pathname.startsWith('/profil');
+  const libelleZone = groupeCourant?.libelle ?? (dansParametres ? 'Paramètres' : 'Accueil');
+  const lienVentes = filtrerSections(profil, groupes.find((g) => g.code === 'ventes')?.sections ?? [])[0]?.entrees[0];
+  const lienStock = filtrerSections(profil, groupes.find((g) => g.code === 'stock')?.sections ?? [])[0]?.entrees[0];
 
   useEffect(() => {
     const retour = retourEdition;
@@ -185,13 +187,17 @@ export function EspaceTravailLayout() {
     }
     contenu.current?.scrollTo(0, 0);
     panneau.current?.close();
+    panneauAjout.current?.close();
     setPlus(false);
   }, [pathname]);
 
   useEffect(() => {
     const ordinateur = window.matchMedia('(min-width: 861px)');
     function fermerSurOrdinateur() {
-      if (ordinateur.matches) panneau.current?.close();
+      if (ordinateur.matches) {
+        panneau.current?.close();
+        panneauAjout.current?.close();
+      }
     }
     ordinateur.addEventListener('change', fermerSurOrdinateur);
     return () => ordinateur.removeEventListener('change', fermerSurOrdinateur);
@@ -211,27 +217,19 @@ export function EspaceTravailLayout() {
   }
 
   function basculerMenu() {
-    localStorage.setItem('riz-sidebar-compact', String(!compact));
+    try {
+      localStorage.setItem('riz-sidebar-compact', String(!compact));
+    } catch {
+      // Préférence non conservée si le stockage est indisponible.
+    }
     definirCompact(!compact);
   }
 
   const navigation = (
     <>
-      {espaces.map((groupe) => {
-        const visibles = filtrerSections(profil, groupe.sections).filter(({ titre }) => titre !== 'Pilotage');
-        if (!visibles.length) return null;
-        return (
-          <details key={groupe.code} className="navigation-section" open={espace?.code === groupe.code || undefined}>
-            <summary className="menu__lien">
-              <ChevronRight size={16} aria-hidden="true" />
-              <span>{groupe.libelle}</span>
-            </summary>
-            {visibles.map((section) => <SectionNavigation key={section.titre} section={section} base={`/${groupe.code}`} />)}
-          </details>
-        );
-      })}
-      {general.map((section) => <SectionNavigation key={section.titre} section={section} base="/general" />)}
-      {administration.map((section) => <SectionNavigation key={section.titre} section={section} base="/administration" />)}
+      {groupes.map((groupe) => (
+        <SectionNavigation key={groupe.code} section={{ titre: groupe.libelle, entrees: groupe.sections.flatMap((section) => section.entrees) }} />
+      ))}
     </>
   );
 
@@ -262,14 +260,28 @@ export function EspaceTravailLayout() {
           <strong>{profil?.nom}</strong>
           <small>{profil?.email}</small>
         </div>
-        <Link to="/notifications" className="menu__lien"><Bell size={17} aria-hidden="true" /> Notifications</Link>
+        <Link to="/notifications" className="menu__lien"><Bell size={17} aria-hidden="true" /> {libelleNotifications}</Link>
         <Link to="/profil" className="menu__lien"><UserRound size={17} aria-hidden="true" /> Mon profil</Link>
-        {administration.length > 0 && (
-          <Link to="/administration" className="menu__lien"><ShieldCheck size={17} aria-hidden="true" /> Administration</Link>
+        {parametres.length > 0 && (
+          <Link to="/parametres" className="menu__lien"><Settings size={17} aria-hidden="true" /> Paramètres</Link>
         )}
         <button type="button" className="menu__lien" onClick={seDeconnecter}><LogOut size={17} aria-hidden="true" /> Se déconnecter</button>
       </nav>
     </details>
+  );
+
+  const listeActions = (
+    <nav className="panneau-plus__liens" aria-label="Actions rapides">
+      <div className="navigation-section">
+        {actions.map((action) => (
+          <Link key={action.lien} to={action.lien} className="menu__lien">
+            <Plus size={18} aria-hidden="true" />
+            <span>{action.libelle}</span>
+          </Link>
+        ))}
+        {actions.length === 0 && <p className="navigation-section__titre">Aucune saisie autorisée.</p>}
+      </div>
+    </nav>
   );
 
   return (
@@ -301,18 +313,18 @@ export function EspaceTravailLayout() {
           </button>
         </div>
 
-        <nav className="navigation-laterale__liens" aria-label={`Navigation : ${libelleEspace}`}>
-          <NavLink className="menu__lien" to="/" end title="Tableau de bord">
-            <LayoutDashboard aria-hidden="true" size={18} /><span>Tableau de bord</span>
+        <nav className="navigation-laterale__liens" aria-label="Navigation principale">
+          <NavLink className="menu__lien" to="/" end title="Accueil">
+            <LayoutDashboard aria-hidden="true" size={18} /><span>Accueil</span>
           </NavLink>
           {navigation}
         </nav>
-        {!dansAdministration && administration.length > 0 && (
+        {parametres.length > 0 && (
           <div className="navigation-laterale__pied">
-            <Link to="/administration" className="menu__lien" title="Administration">
-              <ShieldCheck size={18} aria-hidden="true" />
-              <span>Administration</span>
-            </Link>
+            <NavLink to="/parametres" className={() => `menu__lien${dansParametres ? ' active' : ''}`} title="Paramètres">
+              <Settings size={18} aria-hidden="true" />
+              <span>Paramètres</span>
+            </NavLink>
           </div>
         )}
       </aside>
@@ -320,22 +332,30 @@ export function EspaceTravailLayout() {
       <header className="entete-travail">
         <div className="entete-travail__marque">{marque}</div>
         <nav className="fil-ariane" aria-label="Fil d’Ariane">
-          <span>{libelleEspace}</span>
-          {sectionCourante && sectionCourante.titre !== 'Pilotage' && sectionCourante.titre !== libelleEspace && (
+          <span>{libelleZone}</span>
+          {entreeCourante && entreeCourante.libelle !== libelleZone && (
             <>
               <ChevronRight size={14} aria-hidden="true" />
-              <span>{sectionCourante.titre}</span>
-            </>
-          )}
-          {entreeCourante && (
-            <>
-              <ChevronRight size={14} aria-hidden="true" />
-              <Link to={`${base}/${entreeCourante.chemin}`} title={entreeCourante.libelle} aria-current={pathname === `${base}/${entreeCourante.chemin}` ? 'page' : undefined}>
+              <Link
+                to={ADRESSES[entreeCourante.chemin]!}
+                title={entreeCourante.libelle}
+                aria-current={pathname === ADRESSES[entreeCourante.chemin] ? 'page' : undefined}
+              >
                 {entreeCourante.libelle}
               </Link>
             </>
           )}
         </nav>
+        {actions.length > 0 && (
+          <button type="button" className="bouton-icone" title="Ajouter" aria-label="Ajouter" aria-haspopup="dialog" onClick={() => panneauAjout.current?.showModal()}>
+            <Plus size={19} aria-hidden="true" />
+          </button>
+        )}
+        <Link className="bouton-icone" to="/recherche" title="Rechercher" aria-label="Rechercher"><Search size={19} aria-hidden="true" /></Link>
+        <Link className="bouton-icone bouton-icone--compteur" to="/notifications" title={libelleNotifications} aria-label={libelleNotifications}>
+          <Bell size={19} aria-hidden="true" />
+          {nonLues > 0 && <span className="compteur-notifications" aria-hidden="true">{nonLues > 99 ? '99+' : nonLues}</span>}
+        </Link>
         {menuCompte}
       </header>
 
@@ -351,11 +371,26 @@ export function EspaceTravailLayout() {
         </div>
       </main>
 
-      <nav className="navigation-mobile" aria-label="Navigation principale">
-        <NavLink className="menu__lien" to="/" end aria-label="Tableau de bord">
+      <nav className="navigation-mobile" aria-label="Navigation sur téléphone">
+        <NavLink className="menu__lien" to="/" end aria-label="Accueil">
           <House aria-hidden="true" size={18} /><span>Accueil</span>
         </NavLink>
-        {raccourcis.map((entree) => <LienNavigation key={entree.chemin} entree={entree} base={base} court />)}
+        {lienVentes && (
+          <NavLink className="menu__lien" to={ADRESSES[lienVentes.chemin]!} aria-label="Ventes">
+            <ShoppingCart aria-hidden="true" size={18} /><span>Ventes</span>
+          </NavLink>
+        )}
+        {actions.length > 0 && (
+          <button type="button" aria-haspopup="dialog" onClick={() => panneauAjout.current?.showModal()}>
+            <Plus size={22} aria-hidden="true" />
+            <span>Ajouter</span>
+          </button>
+        )}
+        {lienStock && (
+          <NavLink className="menu__lien" to={ADRESSES[lienStock.chemin]!} aria-label="Stock">
+            <Package aria-hidden="true" size={18} /><span>Stock</span>
+          </NavLink>
+        )}
         <button
           type="button"
           aria-haspopup="dialog"
@@ -372,15 +407,25 @@ export function EspaceTravailLayout() {
 
       <dialog ref={panneau} className="panneau-plus" aria-labelledby={titrePlus} onClose={() => setPlus(false)}>
         <div className="panneau-plus__entete">
-          <h2 id={titrePlus}>{libelleEspace}</h2>
+          <h2 id={titrePlus}>Menu</h2>
           <button type="button" aria-label="Fermer" className="bouton-icone" onClick={() => panneau.current?.close()}>
             <X size={20} aria-hidden="true" />
           </button>
         </div>
-
-        <nav className="panneau-plus__liens" aria-label="Autres destinations">
+        <nav className="panneau-plus__liens" aria-label="Toutes les rubriques">
           {navigation}
+          {parametres.map((section) => <SectionNavigation key={section.titre} section={section} />)}
         </nav>
+      </dialog>
+
+      <dialog ref={panneauAjout} className="panneau-plus" aria-labelledby={titreAjout}>
+        <div className="panneau-plus__entete">
+          <h2 id={titreAjout}>Ajouter</h2>
+          <button type="button" aria-label="Fermer" className="bouton-icone" onClick={() => panneauAjout.current?.close()}>
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
+        {listeActions}
       </dialog>
     </div>
   );

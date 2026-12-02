@@ -26,8 +26,9 @@ import { useTravauxEquipe } from '../../modules/production/operations-agricoles/
 import { STATUTS_PRODUCTION } from '../../modules/production/productions/utils/statutProduction';
 import { useTypesOperationsReference } from '../../modules/production/types-operations-agricoles/hooks/useTypesOperationsReference';
 import { formaterDate } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/production/equipes-production';
+const BASE = cheminModule('equipes-production');
 const FILTRES = ['actif', 'page'] as const;
 const OPTIONS_ETAT = [
   { valeur: 'true', libelle: 'Actives' },
@@ -220,7 +221,7 @@ export function EquipeProductionPage() {
                       {travaux.map((travail) => (
                         <tr key={travail._id}>
                           <th scope="row">
-                            <Link to={`/production/operations-agricoles/${travail._id}`}>{formaterDate(travail.date_operation)}</Link>
+                            <Link to={`${cheminModule('operations-agricoles')}/${travail._id}`}>{formaterDate(travail.date_operation)}</Link>
                           </th>
                           <td>{types.find((type) => type._id === travail.type_operation_id)?.nom ?? '—'}</td>
                           <td>

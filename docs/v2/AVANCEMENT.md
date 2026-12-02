@@ -50,6 +50,24 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 - Commandes : réservation du stock depuis la fiche, livraison totale ou partielle, historique des livraisons, annulation d’une livraison ou du reliquat. L’avance est saisissable depuis la commande ou le client et affectée à la livraison. Un test V2 vérifie réservation, avance, livraison partielle idempotente et avoir sans double comptage.
 - Avoirs clients : liste, création, utilisation, remboursement et annulation depuis la gestion. Stocks initiaux et conditionnements : saisie et historique accessibles dans les rubriques Stock existantes.
 
+## Revue des travaux repris après `79c823f`
+
+Constats :
+- Les fonctionnalités métier ajoutées sont globalement correctes : 151 tests sur 152 réussis.
+- Le test manquant était un test du site placé dans la suite Achats, déplacé depuis.
+- Les récoltes et travaux sans campagne, ainsi que leur rattachement ultérieur, sont conservés tels quels.
+
+Écarts corrigés :
+- **Site public.** La logique du site était concentrée dans `modules/site/siteRoutes.ts`, sans contrôleur ni service. Elle est désormais découpée en couches dans `modules/site-web` : modèles, services public et gestion, contrôleurs, routes.
+- **Limite d'envois.** Elle était calculée sur l'adresse du serveur du site, si bien que tous les visiteurs partageaient la même limite. Elle porte maintenant sur l'adresse du visiteur, que le serveur du site transmet avec la clé partagée `SITE_CLE_SERVEUR` (en-têtes `X-Site-Cle` et `X-Site-Client`).
+- **Notifications et recherche globale.** Ces fichiers ponctuels sont devenus des modules en couches (`modules/notifications`, `modules/recherche`). Les liens pointent vers les nouvelles adresses.
+- **Navigation.** Elle conservait les espaces par activité. Elle est remplacée par la navigation unique du CDC §09 (Ventes, Achats, Produits et stocks, Dépenses, Production, Transformation, Site web, Rapports, Paramètres), avec les mêmes classes visuelles. L'activité devient un filtre de liste (`?activite=`). Les anciennes adresses `/:activite/<module>` sont redirigées.
+- **Accès direct à l'API.** Sept pages appelaient `clientHttp` directement, contrairement à la règle ESLint. Elles passent désormais par des services de module : avoirs, devis, opérations de stock, gestion du site, notifications, recherche, paiements de dépenses.
+- **Accueil global.** Ajout de `GET /accueil` : ventes, argent reçu, argent dépensé, reste à recevoir, reste à payer, et liste « À traiter » filtrée par droits et périmètre. Les tableaux de bord par activité restent disponibles en onglets.
+- **Stock par format dans les formulaires de vente.** Choix du format, quantité libre par format, mise en sacs pendant la vente, client créé à la volée avec rapprochement, paiement total, partiel ou plus tard. La fiche produit liste les formats avec le stock présent, réservé et libre.
+- **Paramètres de l'entreprise.** Ajout du WhatsApp et des informations fiscales (NIF, RCCM, taux de TVA facultatif, mentions). Aucun taux n'est supposé.
+- **Tests.** Nouvelle suite `tests/siteWeb.test.ts` (`npm run test:site`) : brouillon et publication avec révision, projection publique, devis et messages idempotents, champ piège, limite par visiteur relayé, notifications, recherche et accueil.
+
 ## Reste à faire
 
 - Achats : annulation contrôlée des retours, utilisation des avoirs fournisseurs sur d’autres achats, création rapide du fournisseur et dates prévues.
@@ -57,9 +75,9 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 - Tests d'intégration des nouveaux parcours et non-régression complète. Les scénarios de commercialisation ont été alignés sur les réservations et la modification avant livraison. Vérification globale en cours.
 - Rejouer les suites Achats et Inventaires/Dépenses après les corrections du test de visibilité des achats sans site et de l'ordre de validation des dépenses de production. Les tests ciblés ajoutés après la première exécution ont réussi.
 - Dépenses : paiement en saisie unique et consolidation des flux dans les rapports. Opérations agricoles sans campagne + rattachement, transformation enrichie (plusieurs sorties, mise en sacs, frais), valorisation des récoltes et régularisations, rapports.
-- Transverses : notifications, recherche globale, documents PDF, journal lisible, modèles de droits.
+- Transverses : documents PDF, journal lisible, modèles de droits, alertes (stock bas, livraisons et réceptions en retard) en notifications.
 - Site web : apparence configurable, authentification et URL signées pour les justificatifs privés historiques, notifications e-mail, tests de téléversement et validation complète dans le navigateur.
-- Frontend de gestion : indicateurs et actions rapides transverses, autres formulaires combinés, pages des nouveaux modules, administration du site.
+- Frontend de gestion : pages Notifications, Recherche et Site web alignées sur les nouvelles API ; stock par format et filtre « sous le seuil » ; commandes avec formats et date prévue ; création rapide de fournisseur et de produit ; paramètres WhatsApp et fiscaux ; page Rapports.
 - Vérification globale, navigateur, build, push.
 
 ## Blocages

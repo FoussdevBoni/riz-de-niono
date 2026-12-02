@@ -299,10 +299,10 @@ export const campagneAgricoleService = {
   async verifierRattachement(
     campagneId: string,
     siteId: string,
-    { exigerOuverte = false }: { exigerOuverte?: boolean } = {},
+    { exigerOuverte = false, dateOperation }: { exigerOuverte?: boolean; dateOperation?: Date } = {},
   ): Promise<void> {
-    const campagne = await CampagneAgricoleModel.findOne({ _id: campagneId, supprimee_le: null }, { site_ids: 1, statut: 1 }).lean<
-      Pick<DocumentCampagneAgricole, 'site_ids' | 'statut'>
+    const campagne = await CampagneAgricoleModel.findOne({ _id: campagneId, supprimee_le: null }, { site_ids: 1, statut: 1, date_debut: 1, date_fin: 1 }).lean<
+      Pick<DocumentCampagneAgricole, 'site_ids' | 'statut' | 'date_debut' | 'date_fin'>
     >();
     if (!campagne) {
       throw erreurs.donneesInvalides('La campagne indiquée est introuvable.', { champ: 'campagne_id' });
@@ -312,6 +312,9 @@ export const campagneAgricoleService = {
     }
     if (campagne.statut === 'cloturee') {
       throw erreurs.conflit('campagne_cloturee', 'La campagne est clôturée : ses opérations restent consultables mais ne changent plus.');
+    }
+    if (dateOperation && (dateOperation < campagne.date_debut || dateOperation > campagne.date_fin)) {
+      throw erreurs.donneesInvalides('La date de l’opération doit être comprise dans la campagne.', { champ: 'campagne_id' });
     }
     if (exigerOuverte && campagne.statut !== 'ouverte') {
       throw erreurs.conflit('campagne_non_ouverte', 'La campagne doit être ouverte pour valider cette opération.', {

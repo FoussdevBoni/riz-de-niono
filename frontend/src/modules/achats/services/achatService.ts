@@ -14,6 +14,14 @@ export const achatService = {
   valider: (id: string) => clientHttp.post<Achat>(`/achats/${id}/validation`),
   receptionner: (id: string, demande?: { cle_idempotence: string; lignes: { ligne_id: string; quantite: string }[] }) =>
     clientHttp.post<Achat>(`/achats/${id}/reception`, demande),
+  avoirsDisponibles: (id: string, signal?: AbortSignal) =>
+    clientHttp.get<{ items: { achat_source_id: string; retour_id: string; motif: string; date: string; solde: string }[] }>(
+      `/achats/${id}/avoirs-disponibles`, undefined, signal,
+    ),
+  utiliserAvoir: (id: string, demande: { achat_source_id: string; retour_id: string; montant: string; cle_idempotence: string }) =>
+    clientHttp.post<Achat>(`/achats/${id}/avoirs`, demande),
+  annulerAvoir: (id: string, utilisationId: string, motif: string) =>
+    clientHttp.post<Achat>(`/achats/${id}/avoirs/${utilisationId}/annulation`, { motif }),
   retourner: (id: string, demande: {
     cle_idempotence: string; motif: string; traitement: TraitementRetour; mode?: ModePaiement;
     lignes: { ligne_id: string; quantite: string }[];

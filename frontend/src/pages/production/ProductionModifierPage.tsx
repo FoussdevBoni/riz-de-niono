@@ -11,8 +11,9 @@ import { ProductionFormulaire } from '../../modules/production/productions/compo
 import { productionService } from '../../modules/production/productions/services/productionService';
 import { useSitesReference } from '../../modules/production/sites-production/hooks/useSitesProduction';
 import { useProduitsReference } from '../../modules/produits/hooks/useProduitsReference';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/production/productions';
+const BASE = cheminModule('productions');
 
 /** /production/productions/:id/modifier : seul un brouillon se modifie (document 04). */
 export function ProductionModifierPage() {

@@ -20,9 +20,10 @@ import { SiteProductionFormulaire } from '../../modules/production/sites-product
 import { siteProductionService } from '../../modules/production/sites-production/services/siteProductionService';
 import { useUtilisateursReference } from '../../modules/utilisateurs/hooks/useUtilisateursReference';
 import { formaterNombre } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 const FILTRES = ['actif', 'page'] as const;
-const BASE = '/production/sites-production';
+const BASE = cheminModule('sites-production');
 const OPTIONS_ETAT = [
   { valeur: 'true', libelle: 'Actifs' },
   { valeur: 'false', libelle: 'Archivés' },

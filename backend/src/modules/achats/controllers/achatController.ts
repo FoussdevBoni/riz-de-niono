@@ -148,6 +148,26 @@ export const achatController = {
     reponse.json(await achatService.receptionner(lireSession(reponse), lireIdentifiant(requete.params.id), demande));
   },
 
+  async avoirsDisponibles(requete: Request, reponse: Response) {
+    reponse.json({ items: await achatService.avoirsDisponibles(lireSession(reponse), lireIdentifiant(requete.params.id)) });
+  },
+
+  async utiliserAvoir(requete: Request, reponse: Response) {
+    const donnees = lireCorps(requete.body);
+    reponse.json(await achatService.utiliserAvoir(lireSession(reponse), lireIdentifiant(requete.params.id), {
+      achat_source_id: obligatoire(lireObjectId(donnees, 'achat_source_id'), 'achat_source_id'),
+      retour_id: obligatoire(lireObjectId(donnees, 'retour_id'), 'retour_id'),
+      montant: obligatoire(lireQuantite(donnees, 'montant'), 'montant'),
+      cle: obligatoire(lireChaine(donnees, 'cle_idempotence', { max: 100 }), 'cle_idempotence'),
+    }));
+  },
+
+  async annulerUtilisationAvoir(requete: Request, reponse: Response) {
+    reponse.json(await achatService.annulerUtilisationAvoir(
+      lireSession(reponse), lireIdentifiant(requete.params.id), lireIdentifiant(requete.params.utilisationId), lireMotif(requete.body),
+    ));
+  },
+
   async retourner(requete: Request, reponse: Response) {
     const donnees = lireCorps(requete.body);
     const traitement = obligatoire(lireFiltreValeur(donnees, 'traitement', ['aucun', 'avoir', 'remboursement'] as const), 'traitement');

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 
-import { clientHttp, type PageResultats } from '../../api/clientHttp';
+import { operationsStockService } from '../../modules/stock/services/operationsStockService';
 import { Alerte } from '../../components/Alerte';
 import { BlocRequete } from '../../components/BlocRequete';
 import { ChampFormulaire } from '../../components/ChampFormulaire';
@@ -46,10 +46,10 @@ function OperationsStock({ initial = false }: { initial?: boolean }) {
   const { profil } = useSession();
   const activite = useActiviteCourante();
   const produits = useProduitsReference(profil, activite, true).filter((produit) => produit.stockable && produit.actif);
-  const endpoint = initial ? '/stock/initial' : '/stock/conditionnements';
+  const type = initial ? 'initial' : 'conditionnements';
   const peutSaisir = initial ? possedePermission(profil, 'stock', 'validation') : possedePermission(profil, 'conditionnements', 'saisie');
   const peutAnnuler = !initial && possedePermission(profil, 'conditionnements', 'validation');
-  const requete = useRequete((signal) => clientHttp.get<PageResultats<Compatibilite>>(endpoint, { taille_page: 50 }, signal), [endpoint]);
+  const requete = useRequete((signal) => operationsStockService.lister<Compatibilite>(type, signal), [type]);
   const [edition, setEdition] = useState(false);
   const [produit, setProduit] = useState('');
   const [source, setSource] = useState('');
@@ -91,7 +91,7 @@ function OperationsStock({ initial = false }: { initial?: boolean }) {
             ...(perte.trim() ? { perte_base: quantite(perte), motif_perte: motifPerte } : {}),
             ...(frais.trim() ? { frais: quantite(frais) } : {}), note,
           };
-      await clientHttp.post(endpoint, corps, { 'Idempotency-Key': cle });
+      await operationsStockService.creer(type, corps, cle);
       setEdition(false);
       setCle(crypto.randomUUID());
       setProduit('');
@@ -158,7 +158,7 @@ function OperationsStock({ initial = false }: { initial?: boolean }) {
     </BlocRequete>
     {aAnnuler && <DialogueAction titre="Annuler le conditionnement ?" libelleConfirmer="Annuler le conditionnement" motif danger
       onFermer={() => setAAnnuler('')} onConfirmer={async (motif) => {
-        try { await clientHttp.post(`${endpoint}/${aAnnuler}/annulation`, { motif }); }
+        try { await operationsStockService.annulerConditionnement(aAnnuler, motif); }
         catch (cause) { throw new Error(messageErreur(cause)); }
         setAAnnuler(''); requete.recharger();
       }} />}

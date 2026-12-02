@@ -6,6 +6,7 @@ import { erreurs } from '../../../http/erreurs/erreurApplication.js';
 import { construirePage, type PageResultats, type ParametresPagination } from '../../../http/pagination/paginationUtils.js';
 import type { ContexteSession } from '../../authentification/services/authentificationService.js';
 import { journalOperationService } from '../../journal-operations/services/journalOperationService.js';
+import { ProduitModel } from '../../produits/models/produitModel.js';
 import { formatProduitService, type FormatProduitPublic } from '../../produits/services/formatProduitService.js';
 import { produitService } from '../../produits/services/produitService.js';
 import { MouvementStockModel, type DocumentMouvementStock } from '../models/mouvementStockModel.js';
@@ -32,6 +33,8 @@ export interface StockPublic {
   format_id: string;
   format_libelle: string;
   format_type: string;
+  /** Format d'origine du produit (quantités en unité de base). */
+  format_origine: boolean;
   contenance: string;
   unite_stock: string | null;
   quantite_presente: string;
@@ -218,6 +221,7 @@ function formaterStock(stock: DocumentStock, format: FormatProduitPublic | undef
     format_id: String(stock.format_id),
     format_libelle: format?.libelle ?? 'Format inconnu',
     format_type: format?.type ?? 'unite',
+    format_origine: format?.est_format_origine ?? false,
     contenance,
     unite_stock: unite,
     quantite_presente: presente,
@@ -420,9 +424,15 @@ async function enrichirStocks(stocks: DocumentStock[]): Promise<StockPublic[]> {
 
 export const stockService = {
   async listerStocks(
-    filtres: { produit_id?: string; format_id?: string; produit_ids?: string[]; avec_quantite?: boolean },
+    filtres: { produit_id?: string; format_id?: string; produit_ids?: string[]; avec_quantite?: boolean; sous_seuil?: boolean },
     pagination: ParametresPagination,
   ): Promise<PageResultats<StockPublic>> {
+    if (filtres.sous_seuil) {
+      // Produits dont le total libre (tous formats, en unité de base) est sous le seuil d'alerte.
+      const produits = await ProduitModel.find({ actif: true, seuil_alerte: { $ne: null } }, { _id: 1, seuil_alerte: 1 }).lean<{ _id: Types.ObjectId; seuil_alerte: Types.Decimal128 }[]>();
+      const totaux = await stockService.totauxProduits(produits.map((p) => String(p._id)));
+      filtres = { ...filtres, produit_ids: produits.filter((p) => decimal.comparer(totaux.get(String(p._id))?.libre_base ?? ZERO, d(p.seuil_alerte)) < 0).map((p) => String(p._id)) };
+    }
     const filtre: Record<string, unknown> = {};
     if (filtres.produit_id) filtre.produit_id = new Types.ObjectId(filtres.produit_id);
     else if (filtres.produit_ids) filtre.produit_id = { $in: filtres.produit_ids.map((id) => new Types.ObjectId(id)) };

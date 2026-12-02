@@ -2,13 +2,14 @@ export type StatutOperation = 'brouillon' | 'validee' | 'annulee';
 
 /** Récolte renvoyée par /productions (document 04). */
 export interface Production {
+  a_completer: boolean;
   _id: string;
-  campagne_id: string;
-  site_id: string;
+  campagne_id: string | null;
+  site_id: string | null;
   produit_id: string;
   produit_nom?: string | null;
   date_recolte: string;
-  superficie_recoltee_ha: string;
+  superficie_recoltee_ha: string | null;
   quantite: string;
   statut: StatutOperation;
   validated_at: string | null;
@@ -21,10 +22,10 @@ export interface Production {
 }
 
 export interface DonneesProduction {
-  campagne_id?: string;
-  site_id?: string;
+  campagne_id?: string | null;
+  site_id?: string | null;
   produit_id?: string;
   date_recolte?: string;
-  superficie_recoltee_ha?: string;
+  superficie_recoltee_ha?: string | null;
   quantite?: string;
 }

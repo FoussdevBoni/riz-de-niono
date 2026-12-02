@@ -17,8 +17,9 @@ import { campagneAgricoleService } from '../../modules/production/campagnes-agri
 import { STATUTS_CAMPAGNE } from '../../modules/production/campagnes-agricoles/utils/statutCampagne';
 import { couvreSites, useSitesReference } from '../../modules/production/sites-production/hooks/useSitesProduction';
 import { formaterDate } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/production/campagnes-agricoles';
+const BASE = cheminModule('campagnes-agricoles');
 
 type Transition = 'ouvrir' | 'cloturer';
 
@@ -92,7 +93,7 @@ export function CampagneAgricolePage() {
                     return (
                       <li key={siteId}>
                         {site ? (
-                          <Link to={`/production/sites-production/${siteId}`}>
+                          <Link to={`${cheminModule('sites-production')}/${siteId}`}>
                             {site.nom} ({site.code})
                           </Link>
                         ) : (
@@ -108,7 +109,7 @@ export function CampagneAgricolePage() {
             </div>
             {possedePermission(profil, 'productions') && (
               <p>
-                <Link to={`/production/productions?campagne_id=${fiche._id}`} className="lien-avec-icone">Voir les récoltes de cette campagne <ArrowRight size={16} aria-hidden="true" /></Link>
+                <Link to={`${cheminModule('productions')}?campagne_id=${fiche._id}`} className="lien-avec-icone">Voir les récoltes de cette campagne <ArrowRight size={16} aria-hidden="true" /></Link>
               </p>
             )}
           </>

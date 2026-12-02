@@ -4,14 +4,14 @@ import { Link, useParams } from 'react-router';
 import { ReferentielCreation, ReferentielModification } from '../../components/referentiel/ReferentielEdition';
 import { ReferentielFiche } from '../../components/referentiel/ReferentielFiche';
 import { ReferentielListe } from '../../components/referentiel/ReferentielListe';
-import { useActiviteCourante } from '../../hooks/useActiviteCourante';
 import { useSession } from '../../modules/authentification/hooks/useSession';
 import { possedePermission } from '../../modules/authentification/utils/permissions';
 import { categorieProduitService } from '../../modules/categories-produits/services/categorieProduitService';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 /** Base des pages de catégories dans l'espace ouvert (/:activite/categories-produits). */
 function useBase() {
-  return `/${useActiviteCourante()}/categories-produits`;
+  return `${cheminModule('categories-produits')}`;
 }
 
 /** /:activite/categories-produits : liste des catégories, filtre actif. */
@@ -55,7 +55,6 @@ export function CategorieProduitModifierPage() {
 export function CategorieProduitPage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
-  const activite = useActiviteCourante();
   return (
     <ReferentielFiche
       id={id}
@@ -69,7 +68,7 @@ export function CategorieProduitPage() {
       complement={(categorie) =>
         possedePermission(profil, 'produits') && (
           <p className="section-fiche">
-            <Link to={`/${activite}/produits?categorie_id=${categorie._id}`} className="lien-avec-icone">Voir les produits de cette catégorie <ArrowRight size={16} aria-hidden="true" /></Link>
+            <Link to={`${cheminModule('produits')}?categorie_id=${categorie._id}`} className="lien-avec-icone">Voir les produits de cette catégorie <ArrowRight size={16} aria-hidden="true" /></Link>
           </p>
         )
       }

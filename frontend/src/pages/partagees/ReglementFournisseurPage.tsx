@@ -9,7 +9,6 @@ import { DialogueAction } from '../../components/DialogueAction';
 import { EnTetePage } from '../../components/EnTetePage';
 import { FicheDonnees } from '../../components/FicheDonnees';
 import { PastilleStatut } from '../../components/PastilleStatut';
-import { usePerimetreOperations } from '../../hooks/useActiviteCourante';
 import { useMessageNavigation } from '../../hooks/useMessageNavigation';
 import { useRequete } from '../../hooks/useRequete';
 import { useSession } from '../../modules/authentification/hooks/useSession';
@@ -20,6 +19,7 @@ import { reglementFournisseurService } from '../../modules/reglements-fournisseu
 import { LIBELLES_MODES } from '../../modules/reglements-fournisseurs/utils/libellesReglements';
 import { codeErreur, detailsErreur, messageErreur } from '../../utils/erreurs';
 import { formaterDate, formaterMontant } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 type Action = 'valider' | 'annuler';
 
@@ -31,8 +31,7 @@ type Action = 'valider' | 'annuler';
 export function ReglementFournisseurPage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
-  const activite = usePerimetreOperations();
-  const base = `/${activite}/reglements-fournisseurs`;
+  const base = `${cheminModule('reglements-fournisseurs')}`;
   const messageInitial = useMessageNavigation();
   const [message, setMessage] = useState(messageInitial);
   const actionListe = useActionListe<Action>(['valider', 'annuler']);
@@ -84,7 +83,7 @@ export function ReglementFournisseurPage() {
                 [
                   'Achat',
                   possedePermission(profil, 'achats') ? (
-                    <Link key="achat" to={`/${activite}/achats/${fiche.achat_id}`}>
+                    <Link key="achat" to={`${cheminModule('achats')}/${fiche.achat_id}`}>
                       Ouvrir la fiche de l’achat
                     </Link>
                   ) : (

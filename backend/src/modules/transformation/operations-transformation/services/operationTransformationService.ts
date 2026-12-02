@@ -1,14 +1,16 @@
 import { Types } from 'mongoose';
 
-import { depuisDecimal, versDecimal } from '../../../../database/decimalMongo.js';
+import { decimal, depuisDecimal, versDecimal } from '../../../../database/decimalMongo.js';
 import { STATUTS_OPERATION, type StatutOperation } from '../../../../database/operationValidableSchema.js';
 import { executerTransaction } from '../../../../database/transactionMongo.js';
 import { erreurs } from '../../../../http/erreurs/erreurApplication.js';
 import { construirePage, type PageResultats, type ParametresPagination } from '../../../../http/pagination/paginationUtils.js';
 import type { ContexteSession } from '../../../authentification/services/authentificationService.js';
 import { journalOperationService } from '../../../journal-operations/services/journalOperationService.js';
+import { ProduitModel, type DocumentProduit } from '../../../produits/models/produitModel.js';
+import { formatProduitService } from '../../../produits/services/formatProduitService.js';
 import { produitService } from '../../../produits/services/produitService.js';
-import { stockService, type MouvementDemande } from '../../../stock/services/stockService.js';
+import { stockService, type CoutEntree, type MouvementDemande } from '../../../stock/services/stockService.js';
 import { uniteTransformationService } from '../../unites-transformation/services/uniteTransformationService.js';
 import {
   OperationTransformationModel,
@@ -19,6 +21,7 @@ export { STATUTS_OPERATION, type StatutOperation };
 
 export interface ResultatSaisi {
   produit_id: string;
+  format_id?: string | null;
   quantite: string;
 }
 
@@ -28,7 +31,11 @@ export interface OperationTransformationPublique {
   date_operation: Date;
   paddy_produit_id: string;
   quantite_paddy: string;
-  resultats: { ligne_id: string; produit_id: string; quantite: string }[];
+  repartition_incomplete: boolean;
+  resultats: {
+    ligne_id: string; produit_id: string; format_id: string | null; quantite: string;
+    quantite_base: string | null; part_cout: string | null; statut_cout: 'connu' | 'provisoire' | 'inconnu' | null;
+  }[];
   note_ecart: string | null;
   statut: StatutOperation;
   validated_at: Date | null;
@@ -58,10 +65,15 @@ function formater(operation: DocumentOperationTransformation): OperationTransfor
     date_operation: operation.date_operation,
     paddy_produit_id: String(operation.paddy_produit_id),
     quantite_paddy: depuisDecimal(operation.quantite_paddy)!,
+    repartition_incomplete: operation.repartition_incomplete ?? false,
     resultats: operation.resultats.map((resultat) => ({
       ligne_id: String(resultat.ligne_id),
       produit_id: String(resultat.produit_id),
       quantite: depuisDecimal(resultat.quantite)!,
+      format_id: versChaine(resultat.format_id),
+      quantite_base: depuisDecimal(resultat.quantite_base),
+      part_cout: depuisDecimal(resultat.part_cout),
+      statut_cout: resultat.statut_cout ?? null,
     })),
     note_ecart: operation.note_ecart ?? null,
     statut: operation.statut,
@@ -80,6 +92,7 @@ function versLignes(resultats: readonly ResultatSaisi[]) {
     ligne_id: new Types.ObjectId(),
     produit_id: resultat.produit_id,
     quantite: versDecimal(resultat.quantite),
+    format_id: resultat.format_id ?? null,
   }));
 }
 
@@ -102,6 +115,11 @@ async function verifierProduits(paddyProduitId: string, resultats: readonly Resu
       });
     }
     await produitService.verifierProduitStockable(resultat.produit_id, 'transformation', `resultats[${index}].produit_id`);
+    if (resultat.format_id) {
+      const champ = `resultats[${index}].format_id`;
+      const format = await formatProduitService.lirePourProduit(resultat.produit_id, resultat.format_id, undefined, champ);
+      if (!format.actif) throw erreurs.donneesInvalides('Le format obtenu est archivé.', { champ });
+    }
   }
 }
 
@@ -109,6 +127,7 @@ function lignesSaisies(operation: DocumentOperationTransformation): ResultatSais
   return operation.resultats.map((resultat) => ({
     produit_id: String(resultat.produit_id),
     quantite: depuisDecimal(resultat.quantite)!,
+    format_id: versChaine(resultat.format_id),
   }));
 }
 
@@ -228,25 +247,66 @@ export const operationTransformationService = {
     const paddyProduitId = String(operation.paddy_produit_id);
     await verifierProduits(paddyProduitId, lignesSaisies(operation));
 
-    const mouvements: MouvementDemande[] = [
-      { produit_id: paddyProduitId, sens: 'sortie', quantite: depuisDecimal(operation.quantite_paddy)! },
-      ...operation.resultats.map((resultat) => ({
-        produit_id: String(resultat.produit_id),
-        sens: 'entree' as const,
-        quantite: depuisDecimal(resultat.quantite)!,
-        ligne_id: String(resultat.ligne_id),
-      })),
-    ];
-
     await executerTransaction(async (session) => {
       const reservation = await OperationTransformationModel.updateOne(
-        { _id: id, statut: 'brouillon' },
+        { _id: id, statut: 'brouillon', updated_at: operation.updated_at },
         { $set: { statut: 'validee', validated_at: new Date(), validated_by_id: contexte.utilisateur_id } },
         { session },
       );
       if (reservation.matchedCount === 0) return;
-      // Paddy insuffisant : 409 stock_insuffisant, et la transaction annule aussi statut et entrées.
-      await stockService.enregistrerMouvements({ type: 'operation_transformation', id }, mouvements, contexte, session);
+      const origine = { type: 'operation_transformation' as const, id };
+      const [sortie] = await stockService.enregistrerMouvements(origine, [{
+        produit_id: paddyProduitId, sens: 'sortie', quantite: depuisDecimal(operation.quantite_paddy)!,
+      }], contexte, session);
+      const articles = await ProduitModel.find({
+        _id: { $in: operation.resultats.map((ligne) => ligne.produit_id) },
+      }, { mode_valorisation_coproduit: 1, valeur_reference: 1 }).session(session).lean<DocumentProduit[]>();
+      const parProduit = new Map(articles.map((article) => [String(article._id), article]));
+      const lignes = [];
+      for (const resultat of operation.resultats) {
+        const produitId = String(resultat.produit_id);
+        const format = await formatProduitService.lirePourProduit(produitId, versChaine(resultat.format_id), session);
+        const quantite = depuisDecimal(resultat.quantite)!;
+        const quantiteBase = decimal.multiplier(quantite, format.contenance);
+        const article = parProduit.get(produitId);
+        const mode = article?.mode_valorisation_coproduit;
+        const reference = depuisDecimal(article?.valeur_reference) ??
+          (await formatProduitService.lireVrac(produitId, session))?.prix_vente ?? '0';
+        const poids = mode === 'valeur_reference' ? decimal.multiplier(quantiteBase, reference) : '0';
+        lignes.push({ resultat, format, quantite, quantiteBase, mode, poids });
+      }
+      const totalPoids = decimal.additionner(...lignes.map((ligne) => ligne.poids));
+      const valeur = decimal.additionner(sortie.parts.valeur_connue, sortie.parts.valeur_provisoire);
+      const sourceConnue = decimal.comparer(sortie.parts.quantite_cout_inconnu, '0') === 0;
+      const statut = decimal.comparer(sortie.parts.quantite_cout_provisoire, '0') > 0 ? 'provisoire' : 'connu';
+      const derniere = lignes.findLastIndex((ligne) => decimal.comparer(ligne.poids, '0') > 0);
+      const mouvements: MouvementDemande[] = [];
+      let restant = valeur;
+      const resultats = lignes.map((ligne, index) => {
+        let cout: CoutEntree = { statut: 'inconnu' };
+        if (ligne.mode === 'sans_valeur') cout = { statut: 'connu', valeur: '0' };
+        else if (sourceConnue && decimal.comparer(ligne.poids, '0') > 0) {
+          const part = index === derniere ? restant : decimal.diviser(decimal.multiplier(valeur, ligne.poids), totalPoids, 6)!;
+          const valeurLigne = decimal.comparer(part, restant) > 0 ? restant : part;
+          cout = { statut, valeur: valeurLigne };
+          restant = decimal.soustraire(restant, valeurLigne);
+        }
+        mouvements.push({
+          produit_id: String(ligne.resultat.produit_id),
+          format_id: ligne.format._id, ligne_id: String(ligne.resultat.ligne_id), sens: 'entree',
+          quantite: ligne.quantite, cout,
+        });
+        return {
+          ...ligne.resultat,
+          quantite_base: versDecimal(ligne.quantiteBase),
+          part_cout: cout.statut === 'connu' || cout.statut === 'provisoire' ? versDecimal(cout.valeur) : null,
+          statut_cout: cout.statut,
+        };
+      });
+      await stockService.enregistrerMouvements(origine, mouvements, contexte, session);
+      await OperationTransformationModel.updateOne({ _id: id }, {
+        $set: { resultats, repartition_incomplete: resultats.some((ligne) => ligne.statut_cout === 'inconnu') || decimal.comparer(restant, '0') > 0 },
+      }, { session });
       await journalOperationService.enregistrer(
         { utilisateur_id: contexte.utilisateur_id, action: 'validation', collection: 'operations_transformation', document_id: id },
         session,
@@ -296,7 +356,7 @@ export async function agregerTransformationsValidees(filtre: Record<string, unkn
     OperationTransformationModel.aggregate<{ _id: unknown; quantite: Types.Decimal128 }>([
       correspondance,
       { $unwind: '$resultats' },
-      { $group: { _id: '$resultats.produit_id', quantite: { $sum: '$resultats.quantite' } } },
+      { $group: { _id: '$resultats.produit_id', quantite: { $sum: { $ifNull: ['$resultats.quantite_base', '$resultats.quantite'] } } } },
     ]),
     OperationTransformationModel.countDocuments({ ...filtre, statut: 'validee' }),
   ]);

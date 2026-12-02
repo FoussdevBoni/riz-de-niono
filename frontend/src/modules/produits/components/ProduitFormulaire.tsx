@@ -16,7 +16,7 @@ import type { Activite } from '../../profil/types/profilTypes';
 import type { DonneesProduit, Produit } from '../types/produitTypes';
 import { ACTIVITES, LIBELLES_ACTIVITES } from '../utils/libellesProduits';
 
-const CHAMPS = ['code', 'nom', 'categorie_id', 'unite_stock', 'activites', 'prix_vente'] as const;
+const CHAMPS = ['code', 'nom', 'categorie_id', 'unite_stock', 'activites', 'prix_vente', 'valeur_reference'] as const;
 
 /**
  * Formulaire produit commun aux trois activités. L'utilisateur ne coche que les activités de son périmètre ;
@@ -46,6 +46,8 @@ export function ProduitFormulaire({
   const [unite, setUnite] = useChampBrouillon('unite', produit?.unite_stock ?? '');
   const [activites, setActivites] = useChampBrouillon<string[]>('activites', produit?.activites ?? [activiteParDefaut]);
   const [stockable, setStockable] = useChampBrouillon('stockable', produit?.stockable ?? true);
+  const [valorisation, setValorisation] = useChampBrouillon<NonNullable<Produit['mode_valorisation_coproduit']>>('valorisation', produit?.mode_valorisation_coproduit ?? 'non_defini');
+  const [valeurReference, setValeurReference] = useChampBrouillon('valeurReference', decimalVersSaisie(produit?.valeur_reference));
   const [prixVente, setPrixVente] = useChampBrouillon('prixVente', decimalVersSaisie(produit?.prix_vente));
   const { envoi, executer, erreurChamp, erreurGenerale } = useEnvoiFormulaire();
 
@@ -69,6 +71,8 @@ export function ProduitFormulaire({
         activites: activites as Activite[],
         stockable,
         prix_vente: decimalSaisi(prixVente),
+        mode_valorisation_coproduit: valorisation,
+        valeur_reference: valorisation === 'valeur_reference' ? decimalSaisi(valeurReference) : null,
       }),
     );
   }
@@ -130,6 +134,15 @@ export function ProduitFormulaire({
         erreur={erreurChamp('prix_vente')}
         aide="Facultatif : seulement si le produit est vendu."
       />
+      {activites.includes('transformation') && <>
+        <ChampSelection libelle="Valorisation après transformation" value={valorisation}
+          options={[{ valeur: 'non_defini', libelle: 'Coût à définir' }, { valeur: 'valeur_reference', libelle: 'Valeur de référence' },
+            { valeur: 'sans_valeur', libelle: 'Sans valeur' }]}
+          onChange={(event) => setValorisation(event.target.value as NonNullable<Produit['mode_valorisation_coproduit']>)} />
+        {valorisation === 'valeur_reference' && <ChampFormulaire libelle="Valeur de référence par unité de stock (FCFA)"
+          inputMode="decimal" value={valeurReference} erreur={erreurChamp('valeur_reference')}
+          onChange={(event) => setValeurReference(event.target.value)} />}
+      </>}
       <div className="formulaire__actions">
         <Link to={retour} className="bouton bouton--secondaire">
           Annuler

@@ -61,7 +61,12 @@ export function TableauDeBordProductionPage() {
         )}
       </div>
       <BlocRequete {...requete} cartes={5}>
-        {(tableau) => <ContenuProduction tableau={tableau} produits={produits} sites={sites} />}
+        {(tableau) => <>
+          {tableau.recoltes_incompletes > 0 && <p className="texte-doux">
+            {tableau.recoltes_incompletes} récolte(s) sans campagne, site ou superficie sont exclues de ces indicateurs.
+          </p>}
+          <ContenuProduction tableau={tableau} produits={produits} sites={sites} />
+        </>}
       </BlocRequete>
     </section>
   );

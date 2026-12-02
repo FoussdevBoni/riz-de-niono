@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
-import { clientHttp, type PageResultats } from '../../api/clientHttp';
+import { devisService } from '../../modules/commercialisation/devis/services/devisService';
 import { Alerte } from '../../components/Alerte';
 import { BlocRequete } from '../../components/BlocRequete';
 import { ChampFormulaire } from '../../components/ChampFormulaire';
@@ -13,8 +13,9 @@ import { possedePermission } from '../../modules/authentification/utils/permissi
 import { useProduitsReference } from '../../modules/produits/hooks/useProduitsReference';
 import { messageErreur } from '../../utils/erreurs';
 import { formaterDate, formaterMontant } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const base = '/commercialisation/devis';
+const base = cheminModule('devis');
 const statuts: Record<string, string> = {
   nouvelle: 'Nouveau', en_traitement: 'En traitement', envoye: 'Envoyé',
   accepte: 'Accepté', refuse: 'Refusé', expire: 'Expiré', converti: 'Converti', abandonne: 'Abandonné',
@@ -51,7 +52,7 @@ export function DevisListePage() {
   const { profil } = useSession();
   const [statut, setStatut] = useState('');
   const [page, setPage] = useState(1);
-  const requete = useRequete((signal) => clientHttp.get<PageResultats<Devis>>('/devis', {
+  const requete = useRequete((signal) => devisService.lister<Devis>({
     statut: statut || undefined, page, taille_page: 25,
   }, signal), [statut, page]);
   return <section>
@@ -87,7 +88,7 @@ export function DevisNouveauPage() {
 
 export function DevisFichePage() {
   const { id = '' } = useParams();
-  const requete = useRequete((signal) => clientHttp.get<Devis>(`/devis/${id}`, undefined, signal), [id]);
+  const requete = useRequete((signal) => devisService.consulter<Devis>(id, signal), [id]);
   return <section>
     <EnTetePage titre={requete.donnees?.reference ?? 'Devis'} retour={{ to: base, libelle: 'Retour aux devis' }} />
     <BlocRequete {...requete} libelleChargement="Chargement du devis…">
@@ -130,7 +131,7 @@ function DevisEditeur({ devis: initial }: { devis?: Devis }) {
         quantite: ligne.quantite.replace(',', '.'),
         ...(ligne.prix_propose ? { prix_propose: ligne.prix_propose.replace(',', '.') } : {}),
       })) };
-      const resultat = devis ? await clientHttp.patch<Devis>(`/devis/${devis._id}`, corps) : await clientHttp.post<Devis>('/devis', corps);
+      const resultat = devis ? await devisService.modifier<Devis>(devis._id, corps) : await devisService.creer<Devis>(corps);
       setDevis(resultat);
       setLignes(resultat.lignes);
       if (!devis) navigate(`${base}/${resultat._id}`, { replace: true });
@@ -186,7 +187,7 @@ function DevisEditeur({ devis: initial }: { devis?: Devis }) {
         <ChampSelection libelle="Nouveau statut" value={statut} options={transitions[devis.statut].map((valeur) => ({ valeur, libelle: statuts[valeur] }))}
           onChange={(event) => setStatut(event.target.value)} />
         <button className="bouton bouton--secondaire" disabled={travail || !statut} onClick={() => void executer(async () => {
-          setDevis(await clientHttp.post(`/devis/${devis._id}/statut`, { statut }));
+          setDevis(await devisService.changerStatut<Devis>(devis._id, statut));
           setStatut('');
           setMessage('Statut mis à jour.');
         })}>Mettre à jour</button>
@@ -196,7 +197,7 @@ function DevisEditeur({ devis: initial }: { devis?: Devis }) {
       {editable && <form className="formulaire__actions" onSubmit={(event) => {
         event.preventDefault();
         void executer(async () => {
-          setDevis(await clientHttp.post(`/devis/${devis._id}/notes`, { texte: note }));
+          setDevis(await devisService.ajouterNote<Devis>(devis._id, note));
           setNote('');
         });
       }}>
@@ -209,14 +210,14 @@ function DevisEditeur({ devis: initial }: { devis?: Devis }) {
             ...(initial?.rapprochements ?? []).filter((element) => element._id !== devis.client_id).map((element) => ({ valeur: element._id, libelle: element.nom }))]}
           onChange={(event) => setClient(event.target.value)} />
         <button className="bouton" disabled={travail} onClick={() => void executer(async () => {
-          const resultat = await clientHttp.post<{ devis: Devis; commande_id: string }>(`/devis/${devis._id}/conversion`, {
+          const resultat = await devisService.convertir<{ devis: Devis; commande_id: string }>(devis._id, {
             ...(client ? { client_id: client } : { creer_client: true }),
           });
           setDevis(resultat.devis);
-          navigate(`/commercialisation/commandes-clients/${resultat.commande_id}`);
+          navigate(`${cheminModule('commandes-clients')}/${resultat.commande_id}`);
         })}>Convertir en commande</button>
       </div>}
-      {devis.commande_id && <Link to={`/commercialisation/commandes-clients/${devis.commande_id}`}>Voir la commande</Link>}
+      {devis.commande_id && <Link to={`${cheminModule('commandes-clients')}/${devis.commande_id}`}>Voir la commande</Link>}
     </>}
   </>;
 }

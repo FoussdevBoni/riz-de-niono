@@ -11,4 +11,7 @@ export const clientService = {
   consulter: (id: string, signal?: AbortSignal) => clientHttp.get<FicheClient>(`/clients/${id}`, undefined, signal),
   creer: (donnees: DonneesClient) => clientHttp.post<Client>('/clients', donnees),
   modifier: (id: string, donnees: DonneesClient) => clientHttp.patch<Client>(`/clients/${id}`, donnees),
+  /** Clients existants proches (même téléphone, e-mail, nom proche) : proposé, jamais imposé. */
+  rapprocher: (criteres: { nom?: string; telephone?: string; email?: string }, signal?: AbortSignal) =>
+    clientHttp.get<{ items: { _id: string; nom: string; telephone: string | null; email: string | null; score: number; raisons: string[] }[] }>('/clients/rapprochement', criteres, signal),
 };

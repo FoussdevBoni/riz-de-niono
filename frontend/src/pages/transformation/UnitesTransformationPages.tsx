@@ -28,8 +28,9 @@ import { useOperationsUnite } from '../../modules/transformation/operations-tran
 import { UniteTransformationFormulaire } from '../../modules/transformation/unites-transformation/components/UniteTransformationFormulaire';
 import { uniteTransformationService } from '../../modules/transformation/unites-transformation/services/uniteTransformationService';
 import { formaterDate, formaterQuantite } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/transformation/unites-transformation';
+const BASE = cheminModule('unites-transformation');
 const FILTRES = ['actif', 'page'] as const;
 const OPTIONS_ETAT = [
   { valeur: 'true', libelle: 'Actives' },
@@ -243,7 +244,7 @@ export function UniteTransformationPage() {
                       {operations.map((operation) => (
                         <tr key={operation._id}>
                           <th scope="row">
-                            <Link to={`/transformation/operations-transformation/${operation._id}`}>{formaterDate(operation.date_operation)}</Link>
+                            <Link to={`${cheminModule('operations-transformation')}/${operation._id}`}>{formaterDate(operation.date_operation)}</Link>
                           </th>
                           <td className="nombre">{formaterQuantite(operation.quantite_paddy, paddy(operation.paddy_produit_id)?.unite_stock)}</td>
                           <td>
@@ -255,7 +256,7 @@ export function UniteTransformationPage() {
                   </table>
                 )}
                 <p>
-                  <Link to={`/transformation/operations-transformation?unite_transformation_id=${fiche._id}`} className="lien-avec-icone">Toutes les opérations de cette unité <ArrowRight size={16} aria-hidden="true" /></Link>
+                  <Link to={`${cheminModule('operations-transformation')}?unite_transformation_id=${fiche._id}`} className="lien-avec-icone">Toutes les opérations de cette unité <ArrowRight size={16} aria-hidden="true" /></Link>
                 </p>
               </div>
             )}

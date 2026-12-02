@@ -28,6 +28,7 @@ import { possedePermission } from '../../modules/authentification/utils/permissi
 import { fournisseurService } from '../../modules/fournisseurs/services/fournisseurService';
 import { STATUTS_PRODUCTION } from '../../modules/production/productions/utils/statutProduction';
 import { formaterDate, formaterMontant } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 const FILTRES = ['actif', 'page'] as const;
 const OPTIONS_ETAT = [
@@ -36,7 +37,7 @@ const OPTIONS_ETAT = [
 ];
 
 function useBase() {
-  return `/${useActiviteCourante()}/fournisseurs`;
+  return `${cheminModule('fournisseurs')}`;
 }
 
 /** /:activite/fournisseurs : fournisseurs communs aux trois activités, filtre actif. */
@@ -201,7 +202,7 @@ export function FournisseurPage() {
           fournisseur && (
             <>
               {consulteAchats && possedePermission(profil, 'achats', 'saisie') && fournisseur.actif && (
-                <Link to={`/${activite}/achats/nouveau?fournisseur_id=${id}`} className="bouton bouton--secondaire">
+                <Link to={`${cheminModule('achats')}/nouveau?fournisseur_id=${id}`} className="bouton bouton--secondaire">
                   Saisir un achat
                 </Link>
               )}
@@ -258,7 +259,7 @@ export function FournisseurPage() {
                       {achats.map((achat) => (
                         <tr key={achat._id}>
                           <th scope="row">
-                            <Link to={`/${activite}/achats/${achat._id}`}>{formaterDate(achat.date_achat)}</Link>
+                            <Link to={`${cheminModule('achats')}/${achat._id}`}>{formaterDate(achat.date_achat)}</Link>
                           </th>
                           <td className="nombre">{formaterMontant(achat.montant_total)}</td>
                           <td className="nombre">{formaterMontant(achat.solde_restant)}</td>

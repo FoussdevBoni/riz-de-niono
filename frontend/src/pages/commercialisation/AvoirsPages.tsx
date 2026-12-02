@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 
-import { clientHttp, type PageResultats } from '../../api/clientHttp';
+import { avoirService } from '../../modules/commercialisation/avoirs/services/avoirService';
 import { Alerte } from '../../components/Alerte';
 import { BlocRequete } from '../../components/BlocRequete';
 import { ChampFormulaire } from '../../components/ChampFormulaire';
@@ -16,8 +16,9 @@ import { OPTIONS_MODES } from '../../modules/reglements-fournisseurs/utils/libel
 import { useVentesValidees } from '../../modules/ventes/hooks/useVentes';
 import { messageErreur } from '../../utils/erreurs';
 import { formaterDate, formaterMontant } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const base = '/commercialisation/avoirs';
+const base = cheminModule('avoirs');
 const statuts: Record<string, string> = { actif: 'Disponible', solde: 'Soldé', annule: 'Annulé' };
 interface Avoir {
   _id: string;
@@ -39,7 +40,7 @@ export function AvoirsPage() {
   const [creation, setCreation] = useState(false);
   const [clientCreation, setClientCreation] = useState('');
   const [montant, setMontant] = useState('');
-  const requete = useRequete((signal) => clientHttp.get<PageResultats<Avoir>>('/avoirs', {
+  const requete = useRequete((signal) => avoirService.lister<Avoir>({
     client_id: client || undefined, taille_page: 100,
   }, signal), [client]);
   return <section>
@@ -57,7 +58,7 @@ export function AvoirsPage() {
     </BlocRequete>
     {creation && <DialogueAction titre="Créer un avoir client" libelleConfirmer="Créer l’avoir" motif
       onFermer={() => setCreation(false)} onConfirmer={async (motif) => {
-        try { await clientHttp.post('/avoirs', { client_id: clientCreation, montant: montant.replace(',', '.'), motif }); }
+        try { await avoirService.creer({ client_id: clientCreation, montant: montant.replace(',', '.'), motif }); }
         catch (cause) { throw new Error(messageErreur(cause)); }
         setCreation(false); setMontant(''); requete.recharger();
       }}>
@@ -70,7 +71,7 @@ export function AvoirsPage() {
 export function AvoirPage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
-  const requete = useRequete((signal) => clientHttp.get<Avoir>(`/avoirs/${id}`, undefined, signal), [id]);
+  const requete = useRequete((signal) => avoirService.consulter<Avoir>(id, signal), [id]);
   const ventes = useVentesValidees(profil, 'commercialisation');
   const [action, setAction] = useState<'utiliser' | 'rembourser' | 'annuler' | null>(null);
   const [mouvement, setMouvement] = useState('');
@@ -81,12 +82,11 @@ export function AvoirPage() {
   const peutValider = possedePermission(profil, 'avoirs', 'validation');
   const fiche = requete.donnees;
   async function enregistrer(motif: string) {
-    const url = `/avoirs/${id}`;
     try {
-      if (action === 'utiliser') await clientHttp.post(`${url}/utilisations`, { vente_id: vente, montant: montant.replace(',', '.') });
-      else if (action === 'rembourser') await clientHttp.post(`${url}/remboursements`, { mode, montant: montant.replace(',', '.') });
-      else if (mouvement) await clientHttp.post(`${url}/mouvements/${mouvement}/annulation`);
-      else await clientHttp.post(`${url}/annulation`, { motif });
+      if (action === 'utiliser') await avoirService.utiliser(id, { vente_id: vente, montant: montant.replace(',', '.') });
+      else if (action === 'rembourser') await avoirService.rembourser(id, { mode, montant: montant.replace(',', '.') });
+      else if (mouvement) await avoirService.annulerMouvement(id, mouvement);
+      else await avoirService.annuler(id, motif);
     } catch (cause) { throw new Error(messageErreur(cause)); }
     setAction(null); setMouvement(''); setMontant(''); setMessage('Avoir mis à jour.'); requete.recharger();
   }
@@ -97,7 +97,7 @@ export function AvoirPage() {
       {(avoir) => <>
         <p>{formaterDate(avoir.date)} · {statuts[avoir.statut]} · Solde {formaterMontant(avoir.solde)} sur {formaterMontant(avoir.montant_initial)}</p>
         {avoir.motif && <p>{avoir.motif}</p>}
-        <Link to={`/commercialisation/clients/${avoir.client_id}`}>Voir le client</Link>
+        <Link to={`${cheminModule('clients')}/${avoir.client_id}`}>Voir le client</Link>
         <div className="formulaire__actions">
           {avoir.statut === 'actif' && possedePermission(profil, 'avoirs', 'saisie') && <button className="bouton" onClick={() => setAction('utiliser')}>Utiliser sur une vente</button>}
           {avoir.statut === 'actif' && peutValider && <button className="bouton bouton--secondaire" onClick={() => setAction('rembourser')}>Rembourser</button>}
@@ -106,7 +106,7 @@ export function AvoirPage() {
         <h2>Historique</h2>
         <ul>
           {avoir.utilisations.map((u) => <li key={u.utilisation_id}>
-            {formaterDate(u.date)} · {formaterMontant(u.montant)} · <Link to={`/commercialisation/ventes/${u.vente_id}`}>Vente</Link>
+            {formaterDate(u.date)} · {formaterMontant(u.montant)} · <Link to={`${cheminModule('ventes')}/${u.vente_id}`}>Vente</Link>
             {u.annulee ? ' · Annulée' : peutValider && <button className="bouton bouton--secondaire bouton--petit" onClick={() => { setMouvement(u.utilisation_id); setAction('annuler'); }}>Annuler l’utilisation</button>}
           </li>)}
           {avoir.remboursements.map((r) => <li key={r.remboursement_id}>

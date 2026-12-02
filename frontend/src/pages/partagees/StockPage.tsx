@@ -6,20 +6,19 @@ import { EnTetePage } from '../../components/EnTetePage';
 import { EtatVide } from '../../components/EtatVide';
 import { Pagination } from '../../components/Pagination';
 import { SelectFiltre } from '../../components/SelectFiltre';
-import { useActiviteCourante } from '../../hooks/useActiviteCourante';
 import { useFiltresUrl } from '../../hooks/useFiltresUrl';
 import { useRequete } from '../../hooks/useRequete';
 import { useSession } from '../../modules/authentification/hooks/useSession';
 import { optionsProduits, useProduitsReference } from '../../modules/produits/hooks/useProduitsReference';
 import { stockService } from '../../modules/stock/services/stockService';
 import { formaterDate, formaterNombre } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 const FILTRES = ['produit_id', 'page'] as const;
 
 /** /:activite/stock : stock global disponible par produit (non filtré par activité ni par site). */
 export function StockPage() {
   const { profil } = useSession();
-  const activite = useActiviteCourante();
   const { filtres, definir } = useFiltresUrl(FILTRES);
   const page = Number(filtres.page ?? 1);
   const requete = useRequete(
@@ -68,7 +67,7 @@ export function StockPage() {
                           key={stock._id}
                           actions={
                             <ActionsFiche
-                              to={`/${activite}/mouvements-stock?produit_id=${stock.produit_id}`}
+                              to={`${cheminModule('mouvements-stock')}?produit_id=${stock.produit_id}`}
                               label="Voir les mouvements"
                               contexte={produit?.nom ?? stock.produit_nom ?? undefined}
                             />

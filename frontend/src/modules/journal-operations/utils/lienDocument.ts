@@ -1,52 +1,46 @@
-import { possedeActivite, possedePermission } from '../../authentification/utils/permissions';
-import type { Activite, Profil } from '../../profil/types/profilTypes';
+import { possedePermission } from '../../authentification/utils/permissions';
+import type { Profil } from '../../profil/types/profilTypes';
+import { cheminModule, entreeAutorisee, trouverEntree } from '../../../navigation/menusNavigation';
 
-/** Chemin de la fiche d'un document par collection : espace fixe, ou null pour les pages partagées sous /:activite. */
-const PAGES: Record<string, { module: string; segment: string; espace: Activite | 'administration' | null }> = {
-  utilisateurs: { module: 'utilisateurs', segment: 'utilisateurs', espace: 'administration' },
-  roles: { module: 'roles', segment: 'roles', espace: 'administration' },
-  sites_production: { module: 'sites_production', segment: 'sites-production', espace: 'production' },
-  campagnes_agricoles: { module: 'campagnes_agricoles', segment: 'campagnes-agricoles', espace: 'production' },
-  cultures: { module: 'cultures', segment: 'cultures', espace: 'production' },
-  types_operations_agricoles: { module: 'types_operations_agricoles', segment: 'types-operations-agricoles', espace: 'production' },
-  operations_agricoles: { module: 'operations_agricoles', segment: 'operations-agricoles', espace: 'production' },
-  equipes_production: { module: 'equipes_production', segment: 'equipes-production', espace: 'production' },
-  productions: { module: 'productions', segment: 'productions', espace: 'production' },
-  unites_transformation: { module: 'unites_transformation', segment: 'unites-transformation', espace: 'transformation' },
-  operations_transformation: { module: 'operations_transformation', segment: 'operations-transformation', espace: 'transformation' },
-  commandes_clients: { module: 'commandes_clients', segment: 'commandes-clients', espace: 'commercialisation' },
-  produits: { module: 'produits', segment: 'produits', espace: null },
-  categories_produits: { module: 'categories_produits', segment: 'categories-produits', espace: null },
-  fournisseurs: { module: 'fournisseurs', segment: 'fournisseurs', espace: null },
-  achats: { module: 'achats', segment: 'achats', espace: null },
-  reglements_fournisseurs: { module: 'reglements_fournisseurs', segment: 'reglements-fournisseurs', espace: null },
-  materiels: { module: 'materiels', segment: 'materiels', espace: null },
-  types_depenses: { module: 'types_depenses', segment: 'types-depenses', espace: null },
-  depenses: { module: 'depenses', segment: 'depenses', espace: null },
-  inventaires: { module: 'inventaires', segment: 'inventaires', espace: null },
-  mouvements_stock: { module: 'stock', segment: 'mouvements-stock', espace: null },
-  ventes: { module: 'ventes', segment: 'ventes', espace: null },
-  clients: { module: 'clients', segment: 'clients', espace: null },
-  encaissements: { module: 'encaissements', segment: 'encaissements', espace: null },
-  retours_clients: { module: 'retours_clients', segment: 'retours-clients', espace: null },
+/** Module de navigation de chaque collection journalisée. */
+const PAGES: Record<string, string> = {
+  utilisateurs: 'utilisateurs',
+  roles: 'roles',
+  sites_production: 'sites-production',
+  campagnes_agricoles: 'campagnes-agricoles',
+  cultures: 'cultures',
+  types_operations_agricoles: 'types-operations-agricoles',
+  operations_agricoles: 'operations-agricoles',
+  equipes_production: 'equipes-production',
+  productions: 'productions',
+  unites_transformation: 'unites-transformation',
+  operations_transformation: 'operations-transformation',
+  commandes_clients: 'commandes-clients',
+  devis: 'devis',
+  avoirs: 'avoirs',
+  produits: 'produits',
+  categories_produits: 'categories-produits',
+  fournisseurs: 'fournisseurs',
+  achats: 'achats',
+  reglements_fournisseurs: 'reglements-fournisseurs',
+  materiels: 'materiels',
+  types_depenses: 'types-depenses',
+  depenses: 'depenses',
+  inventaires: 'inventaires',
+  mouvements_stock: 'mouvements-stock',
+  ventes: 'ventes',
+  clients: 'clients',
+  encaissements: 'encaissements',
+  retours_clients: 'retours-clients',
 };
 
-const ESPACES: Activite[] = ['production', 'transformation', 'commercialisation'];
-
-/**
- * Lien vers le document d'un événement du journal, si sa page est livrée et ouverte au profil. Une page partagée
- * s'ouvre dans le premier espace du profil qui la propose ; l'API contrôle encore le périmètre (404 sinon).
- */
+/** Lien vers le document d'un événement du journal, si sa page est ouverte au profil (l'API contrôle encore le périmètre). */
 export function lienDocument(profil: Profil | null, collection: string, id: string): string | null {
-  const page = PAGES[collection];
-  if (!page || !possedePermission(profil, page.module)) return null;
-  if (collection === 'parametres_entreprise') return '/administration/parametres-entreprise';
-  if (page.espace === 'administration') return `/administration/${page.segment}/${id}`;
-  if (page.espace) return possedeActivite(profil, page.espace) ? `/${page.espace}/${page.segment}/${id}` : null;
-  // Pages commerciales (clients, encaissements, retours, ventes) : production ou commercialisation seulement.
-  const candidats = ['ventes', 'clients', 'encaissements', 'retours_clients'].includes(collection) ? ESPACES.filter((espace) => espace !== 'transformation') : ESPACES;
-  const espace = candidats.find((element) => possedeActivite(profil, element));
-  return espace ? `/${espace}/${page.segment}/${id}` : null;
+  if (collection === 'parametres_entreprise') return possedePermission(profil, 'parametres_entreprise') ? cheminModule('parametres-entreprise') : null;
+  const chemin = PAGES[collection];
+  const entree = chemin ? trouverEntree(chemin) : undefined;
+  if (!entree || !entreeAutorisee(profil, entree)) return null;
+  return cheminModule(chemin!, id);
 }
 
 /** Libellé lisible d'une collection. */
@@ -76,6 +70,12 @@ export const LIBELLES_COLLECTIONS: Record<string, string> = {
   mouvements_stock: 'Mouvement de stock',
   ventes: 'Vente',
   clients: 'Client',
-  encaissements: 'Encaissement',
+  encaissements: 'Paiement reçu',
+  devis: 'Devis',
+  avoirs: 'Avoir',
+  livraisons: 'Livraison',
+  conditionnements: 'Mise en sacs',
+  stocks_initiaux: 'Stock de départ',
+  formats_produits: 'Format de vente',
   retours_clients: 'Retour client',
 };

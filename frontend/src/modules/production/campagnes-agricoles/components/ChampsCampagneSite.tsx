@@ -18,6 +18,8 @@ export function ChampsCampagneSite({
   erreurCampagne,
   erreurSite,
   aideCampagneBrouillon,
+  campagneFacultative = false,
+  siteFacultatif = false,
 }: {
   campagnes: CampagneAgricole[];
   sites: SiteProduction[];
@@ -27,13 +29,15 @@ export function ChampsCampagneSite({
   erreurCampagne?: string | null;
   erreurSite?: string | null;
   aideCampagneBrouillon?: string;
+  campagneFacultative?: boolean;
+  siteFacultatif?: boolean;
 }) {
   const campagne = campagnes.find((element) => element._id === campagneId);
   const optionsCampagnes = campagnes
     .filter((element) => element.statut !== 'cloturee' || element._id === campagneId)
     .map((element) => ({ valeur: element._id, libelle: `${element.nom} (${element.code})${element.statut === 'brouillon' ? ' · brouillon' : ''}` }));
   const optionsSites = sites
-    .filter((site) => campagne?.site_ids.includes(site._id) && (site.actif || site._id === siteId))
+    .filter((site) => (campagne ? campagne.site_ids.includes(site._id) : campagneFacultative) && (site.actif || site._id === siteId))
     .map((site) => ({ valeur: site._id, libelle: site.nom }));
 
   // Contexte déjà connu : une seule campagne ouverte (et un seul site possible) est proposée d'office.
@@ -45,25 +49,26 @@ export function ChampsCampagneSite({
   const siteUnique = optionsSites.length === 1 ? optionsSites[0]!.valeur : '';
 
   useEffect(() => {
-    if (!campagneId && uniqueOuverte) {
+    if (!campagneFacultative && !campagneId && uniqueOuverte) {
       const sitesPossibles = sites.filter((site) => uniqueOuverte.site_ids.includes(site._id) && site.actif);
       onChange({ campagneId: uniqueOuverte._id, siteId: sitesPossibles.length === 1 ? sitesPossibles[0]!._id : '' });
-    } else if (campagneId && !siteId && siteUnique) {
+    } else if ((campagneId || !siteFacultatif) && !siteId && siteUnique) {
       onChange({ campagneId, siteId: siteUnique });
     }
     // onChange est recréé à chaque rendu par le formulaire parent : seules les données comptent ici.
-  }, [campagneId, siteId, uniqueOuverte?._id, siteUnique, sites.length]);
+  }, [campagneId, siteId, uniqueOuverte?._id, siteUnique, sites.length, campagneFacultative, siteFacultatif]);
 
   function choisirCampagne(id: string) {
     const nouvelle = campagnes.find((element) => element._id === id);
-    onChange({ campagneId: id, siteId: siteId && nouvelle?.site_ids.includes(siteId) ? siteId : '' });
+    onChange({ campagneId: id, siteId: siteId && (!id || nouvelle?.site_ids.includes(siteId)) ? siteId : '' });
   }
 
   return (
     <div className="grille-champs">
       <ChampSelection
         libelle="Campagne"
-        required
+        required={!campagneFacultative}
+        libelleVide={campagneFacultative ? 'Sans campagne' : 'Choisir…'}
         options={optionsCampagnes}
         value={campagneId}
         onChange={(evenement) => choisirCampagne(evenement.target.value)}
@@ -72,11 +77,11 @@ export function ChampsCampagneSite({
       />
       <ChampSelection
         libelle="Site"
-        required
+        required={!!campagneId || !siteFacultatif}
         options={optionsSites}
         value={siteId}
-        disabled={!campagne}
-        libelleVide={campagne ? 'Choisir…' : 'Choisir d’abord une campagne'}
+        disabled={!campagne && !campagneFacultative}
+        libelleVide={campagne ? 'Choisir…' : siteFacultatif ? 'Sans site' : campagneFacultative ? 'Choisir…' : 'Choisir d’abord une campagne'}
         onChange={(evenement) => onChange({ campagneId, siteId: evenement.target.value })}
         erreur={erreurSite}
         aide={campagne && optionsSites.length === 0 ? 'Aucun site de votre périmètre n’est associé à cette campagne.' : undefined}

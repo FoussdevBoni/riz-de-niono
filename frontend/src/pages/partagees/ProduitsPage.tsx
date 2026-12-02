@@ -10,7 +10,6 @@ import { EtatVide } from '../../components/EtatVide';
 import { Pagination } from '../../components/Pagination';
 import { PastilleStatut } from '../../components/PastilleStatut';
 import { SelectFiltre } from '../../components/SelectFiltre';
-import { useActiviteCourante } from '../../hooks/useActiviteCourante';
 import { useFiltresUrl } from '../../hooks/useFiltresUrl';
 import { libelleReference } from '../../hooks/useOptionsReference';
 import { useRequete } from '../../hooks/useRequete';
@@ -20,14 +19,14 @@ import { optionsCategories, useCategoriesReference } from '../../modules/categor
 import { produitService } from '../../modules/produits/services/produitService';
 import { LIBELLES_ACTIVITES } from '../../modules/produits/utils/libellesProduits';
 import { formaterMontant } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 const FILTRES = ['categorie_id', 'activite', 'page'] as const;
 
 /** /:activite/produits : produits visibles (une de leurs activités dans le périmètre), filtres catégorie et usage. */
 export function ProduitsPage() {
   const { profil } = useSession();
-  const activite = useActiviteCourante();
-  const base = `/${activite}/produits`;
+  const base = `${cheminModule('produits')}`;
   const { filtres, definir, reinitialiser } = useFiltresUrl(FILTRES);
   const page = Number(filtres.page ?? 1);
   const requete = useRequete(

@@ -36,12 +36,15 @@ import { SituationVenteCartes } from '../../modules/ventes/components/SituationV
 import { useVentesValidees } from '../../modules/ventes/hooks/useVentes';
 import { venteService } from '../../modules/ventes/services/venteService';
 import type { Vente } from '../../modules/ventes/types/venteTypes';
-import { espaceVente } from '../../modules/ventes/utils/accesCommercial';
 import { formaterDate, formaterMontant, formaterNombre, formaterQuantite } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
+import { FiltreActivite } from '../../components/FiltreActivite';
+import { useFiltreActivite } from '../../hooks/useActiviteCourante';
+import type { ActiviteVente } from '../../modules/ventes/types/venteTypes';
 
 /** Base des pages dans l'espace de vente ouvert (/production/retours-clients ou /commercialisation/retours-clients). */
 function useBase() {
-  return `/${useEspaceVente()}/retours-clients`;
+  return `${cheminModule('retours-clients')}`;
 }
 const FILTRES = ['vente_id', 'page'] as const;
 
@@ -57,7 +60,7 @@ export function RetoursClientsPage() {
   const { profil } = useSession();
   const { filtres, definir, reinitialiser } = useFiltresUrl(FILTRES);
   const page = Number(filtres.page ?? 1);
-  const activite = useEspaceVente();
+  const activite = useFiltreActivite() as ActiviteVente | undefined;
   // Le filtre activite se combine avec vente_id depuis la fiche d'une vente.
   const requete = useRequete(
     (signal) => retourClientService.lister({ activite, vente_id: filtres.vente_id, page, taille_page: 25 }, signal),
@@ -80,6 +83,7 @@ export function RetoursClientsPage() {
       />
       {filtres.vente_id && (
         <div className="barre-filtres">
+          <FiltreActivite activites={['production', 'commercialisation']} />
           <p className="texte-doux">Retours d’une vente.</p>
           <button type="button" className="bouton bouton--fantome-sombre" onClick={reinitialiser}>
             Tous les retours
@@ -166,7 +170,6 @@ export function RetoursClientsPage() {
 function useEnregistrement(produits: ReturnType<typeof useProduitsReference>, idExistant?: string) {
   const BASE = useBase();
   const navigate = useNavigationEdition();
-  const { profil } = useSession();
   const idCree = useRef<string | null>(idExistant ?? null);
   return async (donnees: DonneesRetourClient, valider: boolean, vente: Vente | undefined) => {
     let id = idCree.current;
@@ -186,7 +189,7 @@ function useEnregistrement(produits: ReturnType<typeof useProduitsReference>, id
         throw cause;
       }
       if (vente) {
-        navigate(`/${espaceVente(profil, vente.activite)}/ventes/${vente._id}`, { state: { message: 'Retour validé : la fiche de vente est à jour.' } });
+        navigate(`${cheminModule('ventes')}/${vente._id}`, { state: { message: 'Retour validé : la fiche de vente est à jour.' } });
         return;
       }
     }
@@ -213,7 +216,7 @@ export function RetourClientNouveauPage() {
         libelleVente={libelleVente}
         venteInitiale={venteInitiale}
         peutValider={possedePermission(profil, 'retours_clients', 'validation')}
-        retourLien={venteChoisie ? `/${espaceVente(profil, venteChoisie.activite)}/ventes/${venteChoisie._id}` : BASE}
+        retourLien={venteChoisie ? `${cheminModule('ventes')}/${venteChoisie._id}` : BASE}
         onEnregistrer={enregistrer}
       />
     </section>
@@ -316,7 +319,7 @@ export function RetourClientPage() {
               <FicheDonnees
                 lignes={[
                   ['Statut', <PastilleStatut key="statut" {...STATUTS_PRODUCTION[fiche.statut]} />],
-                  ['Vente', vente ? <Link key="vente" to={`/${espaceVente(profil, vente.activite)}/ventes/${vente._id}`}>Ouvrir la fiche de la vente</Link> : 'Vente indisponible'],
+                  ['Vente', vente ? <Link key="vente" to={`${cheminModule('ventes')}/${vente._id}`}>Ouvrir la fiche de la vente</Link> : 'Vente indisponible'],
                   ['Montant du retour', formaterMontant(fiche.montant)],
                   ['Validé le', fiche.validated_at ? formaterDate(fiche.validated_at) : null],
                   ['Annulé le', fiche.annulee_at ? formaterDate(fiche.annulee_at) : null],

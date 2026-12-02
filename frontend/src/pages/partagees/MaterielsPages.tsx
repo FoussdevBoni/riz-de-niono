@@ -27,11 +27,12 @@ import { MaterielFormulaire } from '../../modules/materiels/components/MaterielF
 import { materielService } from '../../modules/materiels/services/materielService';
 import { LIBELLES_ACTIVITES } from '../../modules/produits/utils/libellesProduits';
 import { formaterDate, formaterNombre } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 const FILTRES = ['activite', 'page'] as const;
 
 function useBase() {
-  return `/${useActiviteCourante()}/materiels`;
+  return `${cheminModule('materiels')}`;
 }
 
 /** /:activite/materiels : matériel visible (une de ses activités dans le périmètre), filtre usage. */
@@ -185,7 +186,6 @@ export function MaterielModifierPage() {
 export function MaterielPage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
-  const activite = useActiviteCourante();
   const base = useBase();
   const messageInitial = useMessageNavigation();
   const [message, setMessage] = useState(messageInitial);
@@ -235,7 +235,7 @@ export function MaterielPage() {
             />
             {possedePermission(profil, 'depenses') && (
               <p className="section-fiche">
-                <Link to={`/${activite}/depenses`} className="lien-avec-icone">Voir les dépenses de l’activité <ArrowRight size={16} aria-hidden="true" /></Link>
+                <Link to={`${cheminModule('depenses')}`} className="lien-avec-icone">Voir les dépenses de l’activité <ArrowRight size={16} aria-hidden="true" /></Link>
               </p>
             )}
           </>

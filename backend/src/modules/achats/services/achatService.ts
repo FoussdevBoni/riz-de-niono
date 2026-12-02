@@ -48,6 +48,8 @@ export interface AchatPublic {
   montant_regle: string;
   solde_restant: string;
   montant_retours: string;
+  montant_avoirs_utilises: string;
+  avoirs_utilises: { _id: string; achat_source_id: string; montant: string; date: Date; annule_at?: Date }[];
   retours: {
     _id: string;
     date: Date;
@@ -105,10 +107,11 @@ function quantiteRecue(achat: DocumentAchat, ligne: DocumentAchat['lignes'][numb
   return recue;
 }
 
-function soldeAchat(achat: Pick<DocumentAchat, 'montant_total' | 'montant_regle' | 'montant_retours' | 'montant_recupere'>): string {
+function soldeAchat(achat: Pick<DocumentAchat, 'montant_total' | 'montant_regle' | 'montant_retours' | 'montant_recupere' | 'montant_avoirs_utilises'>): string {
   return decimal.soustraire(
     decimal.additionner(depuisDecimal(achat.montant_total) ?? '0', depuisDecimal(achat.montant_recupere) ?? '0'),
-    decimal.additionner(depuisDecimal(achat.montant_regle) ?? '0', depuisDecimal(achat.montant_retours) ?? '0'),
+    decimal.additionner(depuisDecimal(achat.montant_regle) ?? '0', depuisDecimal(achat.montant_retours) ?? '0',
+      depuisDecimal(achat.montant_avoirs_utilises) ?? '0'),
   );
 }
 
@@ -142,6 +145,11 @@ function formater(achat: DocumentAchat): AchatPublic {
     montant_regle: decimal.normaliser(montantRegle),
     solde_restant: soldeAchat(achat),
     montant_retours: depuisDecimal(achat.montant_retours) ?? '0',
+    montant_avoirs_utilises: depuisDecimal(achat.montant_avoirs_utilises) ?? '0',
+    avoirs_utilises: (achat.avoirs_utilises ?? []).map((utilisation) => ({
+      _id: String(utilisation.utilisation_id), achat_source_id: String(utilisation.achat_source_id),
+      montant: depuisDecimal(utilisation.montant)!, date: utilisation.date, annule_at: utilisation.annule_at,
+    })),
     retours: (achat.retours ?? []).filter((retour) => !retour.annule).map((retour) => ({
       _id: String(retour.retour_id),
       date: retour.date,
@@ -594,6 +602,82 @@ export const achatService = {
     );
   },
 
+  async avoirsDisponibles(contexte: ContexteSession, id: string) {
+    const cible = await trouverVisible(contexte, id);
+    const achats = await AchatModel.find({
+      _id: { $ne: id }, fournisseur_id: cible.fournisseur_id, statut: 'validee',
+      retours: { $elemMatch: { traitement: 'avoir', avoir: { $gt: versDecimal('0') }, annule: false } },
+    }).sort({ date_achat: 1 }).limit(100).lean<DocumentAchat[]>();
+    return achats.filter((achat) => estVisible(contexte, achat)).flatMap((achat) =>
+      (achat.retours ?? []).flatMap((retour) => {
+        const solde = decimal.soustraire(depuisDecimal(retour.avoir) ?? '0', depuisDecimal(retour.avoir_utilise) ?? '0');
+        return !retour.annule && retour.traitement === 'avoir' && decimal.comparer(solde, '0') > 0
+          ? [{ achat_source_id: String(achat._id), retour_id: String(retour.retour_id), motif: retour.motif, date: retour.date, solde }] : [];
+      }),
+    );
+  },
+
+  async utiliserAvoir(contexte: ContexteSession, id: string, donnees: { achat_source_id: string; retour_id: string; montant: string; cle: string }): Promise<AchatPublic> {
+    await executerTransaction(async (session) => {
+      const cible = await AchatModel.findById(id).session(session).lean<DocumentAchat>();
+      if (!cible || !estVisible(contexte, cible)) throw erreurs.ressourceIntrouvable('Achat introuvable.');
+      if (cible.statut !== 'validee') throw erreurAchatNonValide(cible.statut);
+      const existe = cible.avoirs_utilises?.find((utilisation) => utilisation.cle === donnees.cle);
+      if (existe) {
+        if (String(existe.retour_id) !== donnees.retour_id || String(existe.achat_source_id) !== donnees.achat_source_id ||
+          decimal.comparer(depuisDecimal(existe.montant)!, donnees.montant) !== 0) {
+          throw erreurs.conflit('cle_idempotence_reutilisee', 'Cette clé correspond à une autre utilisation.');
+        }
+        return;
+      }
+      const source = await AchatModel.findById(donnees.achat_source_id).session(session).lean<DocumentAchat>();
+      if (!source || !estVisible(contexte, source) || source.statut !== 'validee' || id === donnees.achat_source_id ||
+        String(source.fournisseur_id) !== String(cible.fournisseur_id)) throw erreurs.ressourceIntrouvable('Avoir fournisseur introuvable.');
+      const retour = source.retours?.find((element) => String(element.retour_id) === donnees.retour_id && !element.annule && element.traitement === 'avoir');
+      if (!retour) throw erreurs.ressourceIntrouvable('Avoir fournisseur introuvable.');
+      const disponible = decimal.soustraire(depuisDecimal(retour.avoir) ?? '0', depuisDecimal(retour.avoir_utilise) ?? '0');
+      if (decimal.comparer(donnees.montant, '0') <= 0 || decimal.comparer(donnees.montant, disponible) > 0 ||
+        decimal.comparer(donnees.montant, soldeAchat(cible)) > 0) {
+        throw erreurs.conflit('montant_superieur_au_solde', 'Le montant dépasse le solde disponible de l’avoir ou de l’achat.');
+      }
+      const montant = versDecimal(donnees.montant);
+      await AchatModel.updateOne({ _id: source._id, 'retours.retour_id': retour.retour_id }, { $inc: { 'retours.$.avoir_utilise': montant } }, { session });
+      await AchatModel.updateOne({ _id: cible._id }, {
+        $inc: { montant_avoirs_utilises: montant },
+        $push: { avoirs_utilises: { ...donnees, montant, utilisation_id: new Types.ObjectId(), date: new Date() } },
+      }, { session });
+      await journalOperationService.enregistrer({
+        utilisateur_id: contexte.utilisateur_id, action: 'modification', collection: 'achats', document_id: id,
+      }, session);
+    });
+    return achatService.consulter(contexte, id);
+  },
+
+  async annulerUtilisationAvoir(contexte: ContexteSession, id: string, utilisationId: string, motif: string): Promise<AchatPublic> {
+    await executerTransaction(async (session) => {
+      const cible = await AchatModel.findById(id).session(session).lean<DocumentAchat>();
+      if (!cible || !estVisible(contexte, cible)) throw erreurs.ressourceIntrouvable('Achat introuvable.');
+      const utilisation = cible.avoirs_utilises?.find((element) => String(element.utilisation_id) === utilisationId);
+      if (!utilisation) throw erreurs.ressourceIntrouvable('Utilisation introuvable.');
+      if (utilisation.annule_at) return;
+      const source = await AchatModel.findById(utilisation.achat_source_id).session(session).lean<DocumentAchat>();
+      if (!source || !estVisible(contexte, source)) throw erreurs.ressourceIntrouvable('Avoir fournisseur introuvable.');
+      const montant = versDecimal(decimal.soustraire('0', depuisDecimal(utilisation.montant)!));
+      const resultat = await AchatModel.updateOne({ _id: source._id, 'retours.retour_id': utilisation.retour_id }, {
+        $inc: { 'retours.$.avoir_utilise': montant },
+      }, { session });
+      if (!resultat.matchedCount) throw erreurs.ressourceIntrouvable('Avoir fournisseur introuvable.');
+      await AchatModel.updateOne({ _id: cible._id, 'avoirs_utilises.utilisation_id': utilisationId }, {
+        $inc: { montant_avoirs_utilises: montant },
+        $set: { 'avoirs_utilises.$.annule_at': new Date(), 'avoirs_utilises.$.motif_annulation': motif },
+      }, { session });
+      await journalOperationService.enregistrer({
+        utilisateur_id: contexte.utilisateur_id, action: 'modification', collection: 'achats', document_id: id,
+      }, session);
+    });
+    return achatService.consulter(contexte, id);
+  },
+
   async retourner(contexte: ContexteSession, id: string, demande: DemandeRetourFournisseur): Promise<AchatPublic> {
     const quantites = new Map(demande.lignes.map((ligne) => [ligne.ligne_id, ligne.quantite]));
     if (!quantites.size || quantites.size !== demande.lignes.length) {
@@ -673,6 +757,9 @@ export const achatService = {
       }
     };
     verifierNonRegle(depuisDecimal(achat.montant_regle));
+    if (achat.avoirs_utilises?.some((avoir) => !avoir.annule_at)) {
+      throw erreurs.conflit('achat_avec_avoirs', 'Cet achat a été réglé avec un avoir.');
+    }
     if (achat.retours?.some((retour) => !retour.annule)) {
       throw erreurs.conflit('achat_avec_retours', 'Cet achat comporte des retours validés.');
     }
@@ -680,7 +767,7 @@ export const achatService = {
     await executerTransaction(async (session) => {
       // La condition sur montant_regle sérialise l'annulation avec une validation de règlement concurrente.
       const reservation = await AchatModel.updateOne(
-        { _id: id, statut: achat.statut, statut_reception: achat.statut_reception, retours: { $not: { $elemMatch: { annule: false } } }, montant_regle: { $lte: versDecimal('0') } },
+        { _id: id, statut: achat.statut, statut_reception: achat.statut_reception, avoirs_utilises: { $not: { $elemMatch: { annule_at: null } } }, retours: { $not: { $elemMatch: { annule: false } } }, montant_regle: { $lte: versDecimal('0') } },
         { $set: { statut: 'annulee', motif_annulation: motif, annulee_at: new Date(), annulee_par_id: contexte.utilisateur_id } },
         { session },
       );
@@ -717,8 +804,8 @@ export const achatService = {
   },
 
   async lireSolde(achatId: string): Promise<{ montant_total: string; montant_regle: string; solde_restant: string }> {
-    const achat = await AchatModel.findById(achatId, { montant_total: 1, montant_regle: 1, montant_retours: 1, montant_recupere: 1 }).lean<
-      Pick<DocumentAchat, 'montant_total' | 'montant_regle' | 'montant_retours' | 'montant_recupere'>
+    const achat = await AchatModel.findById(achatId, { montant_total: 1, montant_regle: 1, montant_retours: 1, montant_recupere: 1, montant_avoirs_utilises: 1 }).lean<
+      Pick<DocumentAchat, 'montant_total' | 'montant_regle' | 'montant_retours' | 'montant_recupere' | 'montant_avoirs_utilises'>
     >();
     const total = depuisDecimal(achat?.montant_total) ?? '0';
     const regle = depuisDecimal(achat?.montant_regle) ?? '0';
@@ -734,7 +821,7 @@ export const achatService = {
     const maj = await AchatModel.collection.findOneAndUpdate(
       { _id: new Types.ObjectId(achatId), statut: 'validee' },
       { $inc: { montant_regle: versDecimal(montant) }, $set: { updated_at: new Date() } },
-      { session, returnDocument: 'after', projection: { montant_total: 1, montant_regle: 1, montant_retours: 1, montant_recupere: 1, statut: 1 } },
+      { session, returnDocument: 'after', projection: { montant_total: 1, montant_regle: 1, montant_retours: 1, montant_recupere: 1, montant_avoirs_utilises: 1, statut: 1 } },
     );
     if (!maj) {
       const achat = await AchatModel.findById(achatId, { statut: 1 }, { session }).lean<Pick<DocumentAchat, 'statut'>>();

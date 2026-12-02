@@ -34,6 +34,8 @@ export interface RetourFournisseur {
 export interface Achat {
   retours: RetourFournisseur[];
   montant_retours: string;
+  montant_avoirs_utilises: string;
+  avoirs_utilises: { _id: string; achat_source_id: string; montant: string; date: string; annule_at?: string }[];
   _id: string;
   activite: Activite | null;
   fournisseur_id: string;

@@ -39,6 +39,7 @@ function lireResultats(donnees: Donnees): ResultatSaisi[] | undefined {
     }
     return {
       produit_id: ligne.produit_id.toLowerCase(),
+      format_id: lireEffacable(ligne, 'format_id', lireObjectId) ?? null,
       quantite: obligatoire(lireQuantite(ligne, 'quantite'), `resultats[${index}].quantite`),
     };
   });

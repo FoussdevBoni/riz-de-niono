@@ -6,8 +6,9 @@ import { useSession } from '../../modules/authentification/hooks/useSession';
 import { CampagneAgricoleFormulaire } from '../../modules/production/campagnes-agricoles/components/CampagneAgricoleFormulaire';
 import { campagneAgricoleService } from '../../modules/production/campagnes-agricoles/services/campagneAgricoleService';
 import { useSitesReference } from '../../modules/production/sites-production/hooks/useSitesProduction';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/production/campagnes-agricoles';
+const BASE = cheminModule('campagnes-agricoles');
 
 /** /production/campagnes-agricoles/nouveau : création d'une campagne en brouillon avec ses sites. */
 export function CampagneAgricoleNouveauPage() {

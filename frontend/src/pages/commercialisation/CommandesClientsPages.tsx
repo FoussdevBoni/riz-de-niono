@@ -25,8 +25,9 @@ import { OPTIONS_STATUT_COMMANDE, STATUTS_COMMANDE } from '../../modules/commerc
 import { useProduitsReference } from '../../modules/produits/hooks/useProduitsReference';
 import { useStocksDisponibles } from '../../modules/stock/hooks/useStocksDisponibles';
 import { formaterDate, formaterMontant } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/commercialisation/commandes-clients';
+const BASE = cheminModule('commandes-clients');
 const FILTRES = ['client_id', 'statut', 'page'] as const;
 
 /** /commercialisation/commandes-clients : commandes, filtres client et statut. */
@@ -117,7 +118,7 @@ export function CommandesClientsPage() {
                             <td>
                               <PastilleStatut {...STATUTS_COMMANDE[commande.statut]} />
                             </td>
-                            <td>{commande.vente_id ? <Link to={`/commercialisation/ventes/${commande.vente_id}`}>Voir la vente</Link> : '—'}</td>
+                            <td>{commande.vente_id ? <Link to={`${cheminModule('ventes')}/${commande.vente_id}`}>Voir la vente</Link> : '—'}</td>
                           </TableRow>
                         ))}
                       </tbody>
@@ -138,7 +139,7 @@ function useReferencesCommande() {
   const { profil } = useSession();
   return {
     clients: useClientsReference(profil),
-    produits: useProduitsReference(profil, 'commercialisation'),
+    produits: useProduitsReference(profil, 'commercialisation', true),
     stocks: useStocksDisponibles(possedePermission(profil, 'stock')),
   };
 }

@@ -5,11 +5,11 @@ import { champsOperationValidable } from '../../../../database/operationValidabl
 /** Récolte d'un produit sur un site pour une campagne. La validation crée l'entrée en stock. */
 export const productionSchema = new Schema(
   {
-    campagne_id: { type: Schema.Types.ObjectId, required: true },
-    site_id: { type: Schema.Types.ObjectId, required: true },
+    campagne_id: { type: Schema.Types.ObjectId, default: null },
+    site_id: { type: Schema.Types.ObjectId, default: null },
     produit_id: { type: Schema.Types.ObjectId, required: true },
     date_recolte: { type: Date, required: true },
-    superficie_recoltee_ha: { type: Schema.Types.Decimal128, required: true },
+    superficie_recoltee_ha: { type: Schema.Types.Decimal128, default: null },
     /** Quantité récoltée, dans l'unité de stock du produit. */
     quantite: { type: Schema.Types.Decimal128, required: true },
     ...champsOperationValidable,

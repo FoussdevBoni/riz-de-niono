@@ -21,9 +21,8 @@ import { SelectFiltre } from '../../components/SelectFiltre';
 import { useFiltresUrl } from '../../hooks/useFiltresUrl';
 import { useMessageNavigation } from '../../hooks/useMessageNavigation';
 import { useRequete } from '../../hooks/useRequete';
-import { useEspaceVente } from '../../modules/ventes/hooks/useEspaceVente';
 import { useSession } from '../../modules/authentification/hooks/useSession';
-import { possedeActivite, possedePermission } from '../../modules/authentification/utils/permissions';
+import { possedePermission } from '../../modules/authentification/utils/permissions';
 import { clientService } from '../../modules/commercialisation/clients/services/clientService';
 import { STATUTS_PRODUCTION } from '../../modules/production/productions/utils/statutProduction';
 import { LIBELLES_ACTIVITES } from '../../modules/produits/utils/libellesProduits';
@@ -31,10 +30,11 @@ import { SituationVenteCartes } from '../../modules/ventes/components/SituationV
 import { useVentesClient } from '../../modules/ventes/hooks/useVentes';
 import { pageCommerciale } from '../../modules/ventes/utils/accesCommercial';
 import { formaterDate, formaterMontant } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 /** Base des pages dans l'espace de vente ouvert (/production/clients ou /commercialisation/clients). */
 function useBase() {
-  return `/${useEspaceVente()}/clients`;
+  return `${cheminModule('clients')}`;
 }
 const FILTRES = ['actif', 'page'] as const;
 const OPTIONS_ETAT = [
@@ -187,7 +187,6 @@ export function ClientPage() {
   const client = requete.donnees;
   const consulteVentes = possedePermission(profil, 'ventes');
   // Les ventes d'un client s'ouvrent dans l'espace de leur activité (production ou commercialisation).
-  const espaceVente = (activite: string) => (possedeActivite(profil, activite as 'production') ? activite : 'commercialisation');
   return (
     <section>
       <EnTetePage
@@ -197,7 +196,7 @@ export function ClientPage() {
           client && (
             <>
               {client.actif && pageCommerciale(profil, 'commandes_clients', 'saisie') && (
-                <Link to={`/commercialisation/commandes-clients/nouveau?client_id=${id}`} className="bouton bouton--secondaire">
+                <Link to={`${cheminModule('commandes-clients')}/nouveau?client_id=${id}`} className="bouton bouton--secondaire">
                   Nouvelle commande
                 </Link>
               )}
@@ -262,7 +261,7 @@ export function ClientPage() {
                       {ventes.map((vente) => (
                         <tr key={vente._id}>
                           <th scope="row">
-                            <Link to={`/${espaceVente(vente.activite)}/ventes/${vente._id}`}>{formaterDate(vente.date_vente)}</Link>
+                            <Link to={`${cheminModule('ventes')}/${vente._id}`}>{formaterDate(vente.date_vente)}</Link>
                           </th>
                           <td>{LIBELLES_ACTIVITES[vente.activite]}</td>
                           <td className="nombre">{formaterMontant(vente.montant_total)}</td>
@@ -280,7 +279,7 @@ export function ClientPage() {
                   {pageCommerciale(profil, 'commandes_clients') && (
                     <>
                       {' · '}
-                      <Link to={`/commercialisation/commandes-clients?client_id=${fiche._id}`} className="lien-avec-icone">Ses commandes <ArrowRight size={16} aria-hidden="true" /></Link>
+                      <Link to={`${cheminModule('commandes-clients')}?client_id=${fiche._id}`} className="lien-avec-icone">Ses commandes <ArrowRight size={16} aria-hidden="true" /></Link>
                     </>
                   )}
                 </p>

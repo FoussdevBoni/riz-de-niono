@@ -77,7 +77,7 @@ async function formater(evenements: DocumentEvenement[]): Promise<EvenementPubli
  * de leur opération. Un utilisateur ne voit que les événements des modules qu'il peut consulter.
  */
 export const journalOperationService = {
-  async enregistrer(evenement: EvenementJournal, session: ClientSession): Promise<void> {
+  async enregistrer(evenement: EvenementJournal, session?: ClientSession): Promise<void> {
     await JournalOperationModel.create([{ ...evenement, date_operation: new Date() }], { session });
   },
 

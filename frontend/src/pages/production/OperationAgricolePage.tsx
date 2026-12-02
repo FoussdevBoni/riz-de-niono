@@ -13,6 +13,7 @@ import { libelleReference } from '../../hooks/useOptionsReference';
 import { useRequete } from '../../hooks/useRequete';
 import { useSession } from '../../modules/authentification/hooks/useSession';
 import { possedePermission } from '../../modules/authentification/utils/permissions';
+import { ChampsCampagneSite } from '../../modules/production/campagnes-agricoles/components/ChampsCampagneSite';
 import { optionsCampagnes, useCampagnesReference } from '../../modules/production/campagnes-agricoles/hooks/useCampagnesAgricoles';
 import { useEquipesReference } from '../../modules/production/equipes-production/hooks/useEquipesReference';
 import { operationAgricoleService } from '../../modules/production/operations-agricoles/services/operationAgricoleService';
@@ -22,10 +23,11 @@ import { useTypesOperationsReference } from '../../modules/production/types-oper
 import { useProduitsReference } from '../../modules/produits/hooks/useProduitsReference';
 import { useMouvementsOrigine } from '../../modules/stock/hooks/useMouvementsOrigine';
 import { LIBELLES_SENS } from '../../modules/stock/utils/libellesStock';
-import { codeErreur, detailsErreur } from '../../utils/erreurs';
+import { codeErreur, detailsErreur, messageErreur } from '../../utils/erreurs';
 import { formaterDate, formaterMontant, formaterNombre, formaterQuantite } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/production/operations-agricoles';
+const BASE = cheminModule('operations-agricoles');
 
 type Action = 'valider' | 'annuler';
 
@@ -43,7 +45,9 @@ export function OperationAgricolePage() {
   const [action, setAction] = useState<Action | null>(actionListe);
   const requete = useRequete((signal) => operationAgricoleService.consulter(id, signal), [id]);
   const campagnes = useCampagnesReference(profil);
-  const sites = optionsSites(useSitesReference(profil));
+  const sitesAccessibles = useSitesReference(profil);
+  const sites = optionsSites(sitesAccessibles);
+  const [rattachement, setRattachement] = useState<{ campagneId: string; siteId: string } | null>(null);
   const types = useTypesOperationsReference(profil);
   const equipes = useEquipesReference(profil);
   const produits = useProduitsReference(profil, 'production');
@@ -72,6 +76,10 @@ export function OperationAgricolePage() {
                   Modifier
                 </Link>
               )}
+              {operation.statut === 'validee' && peutValider && <button type="button" className="bouton bouton--secondaire"
+                onClick={() => setRattachement({ campagneId: operation.campagne_id ?? '', siteId: operation.site_id ?? '' })}>
+                {operation.a_completer ? 'Rattacher à une campagne' : 'Modifier le rattachement'}
+              </button>}
               {brouillon && peutValider && (
                 <button type="button" className="bouton" onClick={() => setAction('valider')}>
                   Valider
@@ -86,6 +94,17 @@ export function OperationAgricolePage() {
           )
         }
       />
+      {rattachement && <DialogueAction titre="Rattacher le travail" libelleConfirmer="Enregistrer le rattachement"
+        onFermer={() => setRattachement(null)} onConfirmer={async () => {
+          try { await operationAgricoleService.rattacher(id, rattachement.campagneId, rattachement.siteId); }
+          catch (cause) { throw new Error(messageErreur(cause)); }
+          setMessage('Rattachement enregistré.');
+          setRattachement(null);
+          requete.recharger();
+        }}>
+        <ChampsCampagneSite campagnes={campagnes} sites={sitesAccessibles} {...rattachement} onChange={setRattachement} />
+      </DialogueAction>}
+      {operation?.a_completer && <Alerte ton="information">Le rattachement à une campagne peut être complété depuis cette fiche.</Alerte>}
       {message && <Alerte ton="succes">{message}</Alerte>}
       {brouillon && campagne && campagne.statut !== 'ouverte' && (
         <Alerte ton="attention">La campagne est {campagne.statut === 'brouillon' ? 'encore en brouillon' : 'clôturée'} : la validation exige une campagne ouverte.</Alerte>
@@ -103,7 +122,7 @@ export function OperationAgricolePage() {
                   'Équipe',
                   fiche.equipe_id ? (
                     possedePermission(profil, 'equipes_production') ? (
-                      <Link key="equipe" to={`/production/equipes-production/${fiche.equipe_id}`}>
+                      <Link key="equipe" to={`${cheminModule('equipes-production')}/${fiche.equipe_id}`}>
                         {equipes.find((equipe) => equipe._id === fiche.equipe_id)?.nom ?? 'Équipe'}
                       </Link>
                     ) : (
@@ -161,7 +180,7 @@ export function OperationAgricolePage() {
                       {mouvements.map((mouvement) => (
                         <tr key={mouvement._id}>
                           <th scope="row">
-                            <Link to={`/production/mouvements-stock/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
+                            <Link to={`${cheminModule('mouvements-stock')}/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
                           </th>
                           <td>{produit(mouvement.produit_id)?.nom ?? mouvement.produit_nom ?? 'Produit hors catalogue'}</td>
                           <td className={mouvement.sens}>{LIBELLES_SENS[mouvement.sens]}</td>

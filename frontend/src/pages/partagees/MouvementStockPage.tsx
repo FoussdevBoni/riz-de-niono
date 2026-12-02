@@ -19,6 +19,7 @@ import { LIBELLES_ORIGINE, LIBELLES_SENS } from '../../modules/stock/utils/libel
 import { messageStockInsuffisant } from '../../modules/stock/utils/messageStock';
 import { useUtilisateursReference } from '../../modules/utilisateurs/hooks/useUtilisateursReference';
 import { formaterQuantite } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 const dateHeure = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -44,7 +45,7 @@ export function MouvementStockPage() {
   const utilisateurs = useUtilisateursReference(profil);
   const [dialogue, setDialogue] = useState(false);
   const [contreEcriture, setContreEcriture] = useState<FicheMouvementStock | null>(null);
-  const base = `/${activite}/mouvements-stock`;
+  const base = `${cheminModule('mouvements-stock')}`;
   const mouvement = requete.donnees;
   const peutCorriger = mouvement ? estCorrigeable(mouvement) && possedePermission(profil, 'stock', 'validation') : false;
 

@@ -10,8 +10,9 @@ export interface IntrantOperation {
 /** Travail renvoyé par /operations-agricoles (document 04). */
 export interface OperationAgricole {
   _id: string;
-  campagne_id: string;
-  site_id: string;
+  campagne_id: string | null;
+  site_id: string | null;
+  a_completer: boolean;
   type_operation_id: string;
   equipe_id: string | null;
   date_operation: string;
@@ -30,8 +31,8 @@ export interface OperationAgricole {
 
 /** Saisie d'un travail : les intrants transmis remplacent toutes les lignes. */
 export interface DonneesOperationAgricole {
-  campagne_id?: string;
-  site_id?: string;
+  campagne_id?: string | null;
+  site_id?: string | null;
   type_operation_id?: string;
   equipe_id?: string | null;
   date_operation?: string;

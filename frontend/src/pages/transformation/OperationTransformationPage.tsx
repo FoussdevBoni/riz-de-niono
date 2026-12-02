@@ -21,8 +21,9 @@ import { operationTransformationService } from '../../modules/transformation/ope
 import { useUnitesReference } from '../../modules/transformation/unites-transformation/hooks/useUnitesReference';
 import { codeErreur, detailsErreur } from '../../utils/erreurs';
 import { formaterDate, formaterNombre, formaterQuantite } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/transformation/operations-transformation';
+const BASE = cheminModule('operations-transformation');
 
 type Action = 'valider' | 'annuler';
 
@@ -40,7 +41,7 @@ export function OperationTransformationPage() {
   const [action, setAction] = useState<Action | null>(actionListe);
   const requete = useRequete((signal) => operationTransformationService.consulter(id, signal), [id]);
   const unites = useUnitesReference(profil);
-  const produits = useProduitsReference(profil, 'transformation');
+  const produits = useProduitsReference(profil, 'transformation', true);
   const operation = requete.donnees;
   const consulteStock = possedePermission(profil, 'stock');
   const mouvements = useMouvementsOrigine(
@@ -99,12 +100,13 @@ export function OperationTransformationPage() {
           )
         }
       />
+      {operation?.repartition_incomplete && <Alerte ton="information">Certains coûts de transformation restent à répartir.</Alerte>}
       {message && <Alerte ton="succes">{message}</Alerte>}
       <BlocRequete {...requete} cartes={3} libelleChargement="Chargement de l’opération…">
         {(fiche) => {
           const paddy = produit(fiche.paddy_produit_id);
           const consomme = Number(fiche.quantite_paddy);
-          const total = fiche.resultats.reduce((somme, resultat) => somme + Number(resultat.quantite), 0);
+          const total = fiche.resultats.reduce((somme, resultat) => somme + Number(resultat.quantite_base ?? resultat.quantite), 0);
           return (
             <>
               <div className="grille-indicateurs">
@@ -119,7 +121,7 @@ export function OperationTransformationPage() {
                     [
                       'Unité',
                       possedePermission(profil, 'unites_transformation') ? (
-                        <Link key="unite" to={`/transformation/unites-transformation/${fiche.unite_transformation_id}`}>
+                        <Link key="unite" to={`${cheminModule('unites-transformation')}/${fiche.unite_transformation_id}`}>
                           {unite ? `${unite.nom}${unite.actif ? '' : ' (archivée)'}` : 'Unité'}
                         </Link>
                       ) : (
@@ -148,8 +150,10 @@ export function OperationTransformationPage() {
                     {fiche.resultats.map((resultat) => (
                       <tr key={resultat.ligne_id}>
                         <th scope="row">{produit(resultat.produit_id)?.nom ?? resultat.produit_nom ?? 'Produit hors catalogue'}</th>
-                        <td className="nombre">{formaterQuantite(resultat.quantite, produit(resultat.produit_id)?.unite_stock)}</td>
-                        <td className="nombre">{consomme > 0 ? `${formaterNombre((Number(resultat.quantite) / consomme) * 100, 1)} %` : '—'}</td>
+                        <td className="nombre">{formaterQuantite(resultat.quantite, resultat.format_id
+                          ? produit(resultat.produit_id)?.formats?.find((format) => format._id === resultat.format_id)?.libelle
+                          : produit(resultat.produit_id)?.unite_stock)}</td>
+                        <td className="nombre">{consomme > 0 ? `${formaterNombre((Number(resultat.quantite_base ?? resultat.quantite) / consomme) * 100, 1)} %` : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -175,7 +179,7 @@ export function OperationTransformationPage() {
                         {mouvements.map((mouvement) => (
                           <tr key={mouvement._id}>
                             <th scope="row">
-                              <Link to={`/transformation/mouvements-stock/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
+                              <Link to={`${cheminModule('mouvements-stock')}/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
                             </th>
                             <td>{produit(mouvement.produit_id)?.nom ?? mouvement.produit_nom ?? 'Produit hors catalogue'}</td>
                             <td className={mouvement.sens}>{LIBELLES_SENS[mouvement.sens]}</td>

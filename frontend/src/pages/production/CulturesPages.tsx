@@ -23,8 +23,9 @@ import { CultureFormulaire } from '../../modules/production/cultures/components/
 import { cultureService } from '../../modules/production/cultures/services/cultureService';
 import { optionsSites, useSitesReference } from '../../modules/production/sites-production/hooks/useSitesProduction';
 import { formaterDate, formaterNombre } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/production/cultures';
+const BASE = cheminModule('cultures');
 const FILTRES = ['campagne_id', 'site_id', 'page'] as const;
 
 /** /production/cultures : cultures par site et campagne, filtres campagne et site. */

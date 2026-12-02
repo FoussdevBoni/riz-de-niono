@@ -16,7 +16,6 @@ import { FicheDonnees } from '../../components/FicheDonnees';
 import { Pagination } from '../../components/Pagination';
 import { PastilleStatut } from '../../components/PastilleStatut';
 import { SelectFiltre } from '../../components/SelectFiltre';
-import { useActiviteCourante } from '../../hooks/useActiviteCourante';
 import { useFiltresUrl } from '../../hooks/useFiltresUrl';
 import { useMessageNavigation } from '../../hooks/useMessageNavigation';
 import { useRequete } from '../../hooks/useRequete';
@@ -31,11 +30,12 @@ import { useStocksDisponibles } from '../../modules/stock/hooks/useStocksDisponi
 import { LIBELLES_SENS } from '../../modules/stock/utils/libellesStock';
 import { codeErreur, detailsErreur, messageErreur } from '../../utils/erreurs';
 import { formaterDate, formaterNombre, formaterQuantite } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 const FILTRES = ['statut', 'page'] as const;
 
 function useBase() {
-  return `/${useActiviteCourante()}/inventaires`;
+  return `${cheminModule('inventaires')}`;
 }
 
 /** /:activite/inventaires : inventaires du stock global (sans activité ni site), filtre statut. */
@@ -215,7 +215,6 @@ interface ProduitModifie {
 export function InventairePage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
-  const activite = useActiviteCourante();
   const base = useBase();
   const messageInitial = useMessageNavigation();
   const [message, setMessage] = useState(messageInitial);
@@ -340,7 +339,7 @@ export function InventairePage() {
                       {mouvements.map((mouvement) => (
                         <tr key={mouvement._id}>
                           <th scope="row">
-                            <Link to={`/${activite}/mouvements-stock/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
+                            <Link to={`${cheminModule('mouvements-stock')}/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
                           </th>
                           <td>{produit(mouvement.produit_id)?.nom ?? mouvement.produit_nom ?? 'Produit hors catalogue'}</td>
                           <td className={mouvement.sens}>{LIBELLES_SENS[mouvement.sens]}</td>

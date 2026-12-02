@@ -15,6 +15,7 @@ operationAgricoleRoutes.use(verificationSessionMiddleware, exigerActivite('produ
 operationAgricoleRoutes.get('/', exigerPermission(MODULE, 'consultation'), operationAgricoleController.lister);
 operationAgricoleRoutes.post('/', exigerPermission(MODULE, 'saisie'), operationAgricoleController.creer);
 operationAgricoleRoutes.get('/:id', exigerPermission(MODULE, 'consultation'), operationAgricoleController.consulter);
+operationAgricoleRoutes.patch('/:id/rattachement', exigerPermission(MODULE, 'consultation'), operationAgricoleController.rattacher);
 operationAgricoleRoutes.patch('/:id', exigerPermission(MODULE, 'saisie'), operationAgricoleController.modifier);
 operationAgricoleRoutes.post('/:id/validation', exigerPermission(MODULE, 'validation'), operationAgricoleController.valider);
 operationAgricoleRoutes.post('/:id/annulation', exigerPermission(MODULE, 'validation'), operationAgricoleController.annuler);

@@ -5,11 +5,11 @@ import { productionSchema } from '../schemas/productionSchema.js';
 
 export interface DocumentProduction {
   _id: Types.ObjectId;
-  campagne_id: Types.ObjectId;
-  site_id: Types.ObjectId;
+  campagne_id: Types.ObjectId | null;
+  site_id: Types.ObjectId | null;
   produit_id: Types.ObjectId;
   date_recolte: Date;
-  superficie_recoltee_ha: Types.Decimal128;
+  superficie_recoltee_ha: Types.Decimal128 | null;
   quantite: Types.Decimal128;
   statut: StatutOperation;
   validated_at: Date | null;

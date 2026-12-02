@@ -27,8 +27,9 @@ import { useRolesReference } from '../../modules/roles/hooks/useRolesReference';
 import { UtilisateurFormulaire } from '../../modules/utilisateurs/components/UtilisateurFormulaire';
 import { utilisateurService } from '../../modules/utilisateurs/services/utilisateurService';
 import { formaterDate } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/administration/utilisateurs';
+const BASE = cheminModule('utilisateurs');
 const FILTRES = ['role_id', 'activite', 'page'] as const;
 
 /** /administration/utilisateurs : utilisateurs du périmètre du gestionnaire, filtres rôle et activité. */
@@ -230,7 +231,7 @@ export function UtilisateurPage() {
             lignes={[
               ['Nom', fiche.nom],
               ['Adresse électronique', fiche.email],
-              ['Rôle', possedePermission(profil, 'roles') ? <Link key="role" to={`/administration/roles/${fiche.role_id}`}>{libelleReference(roles, fiche.role_id, 'Nom du rôle indisponible')}</Link> : libelleReference(roles, fiche.role_id, 'Nom du rôle indisponible')],
+              ['Rôle', possedePermission(profil, 'roles') ? <Link key="role" to={`${cheminModule('roles')}/${fiche.role_id}`}>{libelleReference(roles, fiche.role_id, 'Nom du rôle indisponible')}</Link> : libelleReference(roles, fiche.role_id, 'Nom du rôle indisponible')],
               ['Activités', fiche.activites.map((code) => LIBELLES_ACTIVITES[code]).join(', ')],
               ['Sites autorisés', fiche.site_ids.length === 0 ? 'Tous les sites' : fiche.site_ids.map((siteId) => libelleReference(sites, siteId, 'Nom du site indisponible')).join(', ')],
               ['État', <PastilleStatut key="etat" libelle={fiche.actif ? 'Actif' : 'Désactivé'} ton={fiche.actif ? 'succes' : 'neutre'} />],

@@ -24,6 +24,7 @@ export interface RetourFournisseur {
   traitement: 'aucun' | 'avoir' | 'remboursement';
   lignes: { ligne_id: Types.ObjectId; quantite: Types.Decimal128 }[];
   avoir?: Types.Decimal128 | null;
+  avoir_utilise?: Types.Decimal128 | null;
   remboursement?: { montant: Types.Decimal128; mode: string; date: Date } | null;
   annule: boolean;
 }
@@ -41,6 +42,17 @@ export interface DocumentAchat {
   montant_total: Types.Decimal128;
   montant_regle: Types.Decimal128;
   montant_retours?: Types.Decimal128;
+  montant_avoirs_utilises?: Types.Decimal128;
+  avoirs_utilises?: {
+    utilisation_id: Types.ObjectId;
+    achat_source_id: Types.ObjectId;
+    retour_id: Types.ObjectId;
+    cle: string;
+    montant: Types.Decimal128;
+    date: Date;
+    annule_at?: Date;
+    motif_annulation?: string;
+  }[];
   montant_recupere?: Types.Decimal128;
   retours?: RetourFournisseur[];
   statut_reception: StatutReception | null;

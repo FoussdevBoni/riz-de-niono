@@ -13,7 +13,7 @@ import { EtatVide } from '../../components/EtatVide';
 import { Pagination } from '../../components/Pagination';
 import { PastilleStatut } from '../../components/PastilleStatut';
 import { SelectFiltre } from '../../components/SelectFiltre';
-import { usePerimetreOperations } from '../../hooks/useActiviteCourante';
+import { useFiltreActivite, usePerimetreOperations } from '../../hooks/useActiviteCourante';
 import { useFiltresUrl } from '../../hooks/useFiltresUrl';
 import { libelleReference } from '../../hooks/useOptionsReference';
 import { useRequete } from '../../hooks/useRequete';
@@ -30,14 +30,16 @@ import type { Activite, Profil } from '../../modules/profil/types/profilTypes';
 import { useProduitsReference } from '../../modules/produits/hooks/useProduitsReference';
 import { useUnitesReference } from '../../modules/transformation/unites-transformation/hooks/useUnitesReference';
 import { formaterDate, formaterMontant } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
+import { FiltreActivite } from '../../components/FiltreActivite';
 
 const FILTRES = ['fournisseur_id', 'statut', 'statut_reception', 'page'] as const;
 
 /** /:activite/achats : achats de l'activité ouverte, filtres fournisseur, statut et réception. */
 export function AchatsPage() {
   const { profil } = useSession();
-  const activite = usePerimetreOperations();
-  const base = `/${activite}/achats`;
+  const activite = useFiltreActivite();
+  const base = `${cheminModule('achats')}`;
   const { filtres, definir, reinitialiser } = useFiltresUrl(FILTRES);
   const page = Number(filtres.page ?? 1);
   const requete = useRequete(
@@ -65,6 +67,7 @@ export function AchatsPage() {
         }
       />
       <div className="barre-filtres" role="search" aria-label="Filtres des achats">
+          <FiltreActivite general />
         {fournisseurs.length > 0 && (
           <SelectFiltre libelle="Fournisseur" libelleTous="Tous les fournisseurs" valeur={filtres.fournisseur_id ?? ''} options={fournisseurs} onChange={(valeur) => definir('fournisseur_id', valeur)} />
         )}
@@ -168,7 +171,7 @@ export function AchatNouveauPage() {
   const navigate = useNavigationEdition();
   const [parametres] = useSearchParams();
   const references = useReferencesAchat(profil, activite);
-  const base = `/${activite}/achats`;
+  const base = `${cheminModule('achats')}`;
   return (
     <section>
       <EnTetePage titre="Nouvel achat" />
@@ -196,7 +199,7 @@ export function AchatModifierPage() {
   const navigate = useNavigationEdition();
   const requete = useRequete((signal) => achatService.consulter(id, signal), [id]);
   const references = useReferencesAchat(profil, requete.donnees?.activite ?? activite);
-  const base = `/${activite}/achats`;
+  const base = `${cheminModule('achats')}`;
   return (
     <section>
       <EnTetePage titre="Modifier l’achat" />

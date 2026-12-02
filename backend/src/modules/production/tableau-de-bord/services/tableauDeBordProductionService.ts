@@ -9,7 +9,7 @@ import { totaliserDepensesValidees } from '../../../depenses/services/depenseSer
 import { produitService } from '../../../produits/services/produitService.js';
 import { cultureService } from '../../cultures/services/cultureService.js';
 import { compterTravaux } from '../../operations-agricoles/services/operationAgricoleService.js';
-import { agregerRecoltesValidees } from '../../productions/services/productionService.js';
+import { agregerRecoltesValidees, compterRecoltesIncompletes } from '../../productions/services/productionService.js';
 
 interface Recolte {
   produit_id: string;
@@ -29,6 +29,7 @@ export interface IndicateursProduction {
 }
 
 export interface TableauDeBordProduction extends IndicateursProduction {
+  recoltes_incompletes: number;
   filtres: { campagne_id: string | null; site_id: string | null };
   par_site: (IndicateursProduction & { site_id: string })[];
 }
@@ -71,11 +72,15 @@ export const tableauDeBordProductionService = {
       filtre.site_id = { $in: versObjectIds(contexte.site_ids) };
     }
 
-    const [superficies, recoltes, travaux, depenses] = await Promise.all([
+    const filtreIncomplets = !filtres.site_id && !contexte.perimetre_general && !contexte.site_ids.length
+      ? { ...filtre, site_id: { $ne: null } }
+      : filtre;
+    const [superficies, recoltes, travaux, depenses, recoltesIncompletes] = await Promise.all([
       cultureService.agregerSuperficies(filtre),
       agregerRecoltesValidees(filtre),
       compterTravaux(filtre),
       totaliserDepensesValidees({ ...filtre, activite: 'production' }),
+      compterRecoltesIncompletes(filtreIncomplets),
     ]);
     const unites = await produitService.lireUnites([...new Set(recoltes.map((recolte) => recolte.produit_id))]);
 
@@ -97,6 +102,7 @@ export const tableauDeBordProductionService = {
 
     const sites = [...new Set([...superficies, ...recoltes, ...travaux, ...depenses].flatMap((ligne) => (ligne.site_id ? [ligne.site_id] : [])))];
     return {
+      recoltes_incompletes: recoltesIncompletes,
       filtres: { campagne_id: filtres.campagne_id ?? null, site_id: filtres.site_id ?? null },
       ...indicateurs(),
       par_site: sites.sort().map((siteId) => ({ site_id: siteId, ...indicateurs(siteId) })),

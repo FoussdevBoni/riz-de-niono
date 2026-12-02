@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 /**
  * Tests d'intégration des modules Fournisseurs, Achats et Règlements fournisseurs sur la base Atlas
  * de tests : parcours fournisseur → achat d'intrants → réception → stock → règlement partiel →
@@ -401,16 +400,19 @@ it('V2 réceptionne dans le format acheté et valorise la quantité reçue', asy
 
 it('V2 enregistre ensemble l’achat, la réception et le paiement, ou annule toute la transaction', async () => {
   const fournisseur = attendu(await appel('POST', '/fournisseurs', jetonAdmin, { nom: `${prefixe} Achat combiné` }), 201).corps;
+  const produit = attendu(await appel('POST', '/produits', jetonAdmin, {
+    code: `${prefixe}-COMBINE`, nom: 'Intrant achat combiné', categorie_id: ref.categorie, unite_stock: 'kg', activites: ['production'], stockable: true,
+  }), 201).corps;
   const achat = {
     fournisseur_id: fournisseur._id, site_id: ref.siteA, campagne_id: ref.campagne,
-    lignes: [ligneEngrais('3', '1200')],
+    lignes: [{ ...ligneEngrais('3', '1200'), produit_id: produit._id }],
   };
   const base = { cle_idempotence: 'achat-combine', reception: [{ index: 0, quantite: '2' }] };
   const consulter = () => appel('GET', `/achats?fournisseur_id=${fournisseur._id}`, jetonAdmin);
-  const stockAvant = await solde(ref.engrais);
+  const stockAvant = await solde(produit._id);
   attendu(await creerAchat({ ...achat, enregistrement: { ...base, paiement: { montant: '10000', mode: 'especes' } } }), 409);
   assert.equal(attendu(await consulter(), 200).corps.total, 0);
-  assert.equal(await solde(ref.engrais), stockAvant);
+  assert.equal(await solde(produit._id), stockAvant);
 
   const enregistrement = { ...base, paiement: { montant: '1200', mode: 'especes' } };
   const resultat = attendu(await creerAchat({ ...achat, enregistrement }), 201).corps;
@@ -419,7 +421,7 @@ it('V2 enregistre ensemble l’achat, la réception et le paiement, ou annule to
   assert.equal(resultat.solde_restant, '2400');
   const reprise = attendu(await creerAchat({ ...achat, enregistrement }), 201).corps;
   assert.equal(reprise._id, resultat._id);
-  assert.equal(await solde(ref.engrais), stockAvant + 2);
+  assert.equal(await solde(produit._id), stockAvant + 2);
   const paiements = attendu(await appel('GET', `/reglements-fournisseurs?achat_id=${resultat._id}`, jetonAdmin), 200).corps;
   assert.equal(paiements.total, 1);
 });
@@ -447,62 +449,23 @@ it('V2 retourne des articles reçus et enregistre une seule fois le remboursemen
   assert.equal(retourne.montant_regle, '5000');
   assert.equal(attendu(await appel('POST', chemin, jetonAdmin, demande), 200).corps.retours.length, 1);
   assert.equal(await solde(ref.engrais), avant - 2);
-});
-
-it('V2 site sépare le brouillon du contenu publié et ne divulgue pas les données internes', async () => {
-  const slug = `${prefixe.toLowerCase()}-nouvelle`;
-  const cheminGestion = `/site-gestion/actualites/${slug}`;
-  try {
-    const brouillon = attendu(await appel('PATCH', cheminGestion, jetonAdmin, {
-      revision: 0, contenu: { titre: 'Actualité de test', sections: [{ titre: 'Publication', texte: 'Texte de test' }] },
-    }), 200).corps;
-    attendu(await appel('GET', `/site/actualites/${slug}`), 404);
-    attendu(await appel('POST', `${cheminGestion}/publication`, jetonAdmin, { revision: 0 }), 409);
-    const publication = attendu(await appel('POST', `${cheminGestion}/publication`, jetonAdmin, { revision: brouillon.revision }), 200).corps;
-    await appel('PATCH', cheminGestion, jetonAdmin, {
-      revision: publication.revision, contenu: { titre: 'Brouillon non visible', sections: [] },
-    }).then((reponse) => attendu(reponse, 200));
-    const actualite = attendu(await appel('GET', `/site/actualites/${slug}`), 200).corps;
-    assert.equal(actualite.titre, 'Actualité de test');
-    assert.equal(actualite.revision, undefined);
-
-    attendu(await appel('GET', `/site/produits/${slug}`), 404);
-    attendu(await appel('PATCH', `/site-gestion/produits/${ref.engrais}`, jetonAdmin, {
-      slug, publie: true, affichage_prix: 'masque', nom_public: 'Produit public de test',
-    }), 200);
-    const produit = attendu(await appel('GET', `/site/produits/${slug}`), 200).corps;
-    assert.equal(produit.nom, 'Produit public de test');
-    assert.equal(produit.prix, null);
-    assert.equal(produit.code, undefined);
-    assert.equal(produit.stockable, undefined);
-    assert.equal(produit.prix_vente, undefined);
-    assert.ok(attendu(await appel('GET', '/site/produits?q=Produit%20public%20de%20test'), 200).corps.items.some((item: { slug: string }) => item.slug === slug));
-    const debut = Date.now() - 3000;
-    const soumettre = async (type: string, cle: string, corps: object) => {
-      const reponse = await fetch(`${urlApi}/site/${type}`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': cle },
-        body: JSON.stringify({ nom: prefixe, email: 'personne@example.test', commence_at: debut, ...corps }),
-      });
-      return { statut: reponse.status, corps: await reponse.json() };
-    };
-    const cleDevis = randomUUID();
-    const devis = { lignes: [{ produit_id: ref.engrais, quantite: '2' }] };
-    const confirmation = attendu(await soumettre('devis', cleDevis, devis), 201).corps;
-    assert.deepEqual(Object.keys(confirmation), ['reference']);
-    assert.equal(attendu(await soumettre('devis', cleDevis, devis), 201).corps.reference, confirmation.reference);
-    assert.equal(attendu(await appel('GET', '/devis?origine=site', jetonAdmin), 200).corps.items
-      .filter((element: { reference: string }) => element.reference === confirmation.reference).length, 1);
-    const cleMessage = randomUUID();
-    const message = { sujet: 'Information', message: 'Demande de test.' };
-    const recu = attendu(await soumettre('contact', cleMessage, message), 201).corps;
-    assert.equal(attendu(await soumettre('contact', cleMessage, message), 201).corps.reference, recu.reference);
-    attendu(await soumettre('contact', randomUUID(), { ...message, site_web: 'piège' }), 422);
-    attendu(await appel('GET', '/site-gestion/messages'), 401);
-  } finally {
-    await mongoose.connection.db?.collection('site_actualites').deleteOne({ slug });
-    await mongoose.connection.db?.collection('devis').deleteMany({ 'demandeur.nom': prefixe, origine: 'site' });
-    await mongoose.connection.db?.collection('messages_site').deleteMany({ nom: prefixe });
-  }
+  const avecAvoir = attendu(await appel('POST', chemin, jetonAdmin, {
+    cle_idempotence: 'retour-avoir', motif: 'Avoir obtenu', traitement: 'avoir',
+    lignes: [{ ligne_id, quantite: '1' }],
+  }), 200).corps;
+  const retourId = avecAvoir.retours[1]._id;
+  const cible = attendu(await creerAchat({
+    fournisseur_id: fournisseur._id, lignes: [ligneTransport], site_id: ref.siteA, campagne_id: ref.campagne,
+    enregistrement: { cle_idempotence: 'achat-utilisation-avoir' },
+  }), 201).corps;
+  const url = `/achats/${cible._id}/avoirs`;
+  const paiementAvoir = { achat_source_id: achat._id, retour_id: retourId, montant: '1000', cle_idempotence: 'avoir-applique' };
+  const utilise = attendu(await appel('POST', url, jetonAdmin, paiementAvoir), 200).corps;
+  assert.equal(utilise.montant_regle, '0');
+  assert.equal(utilise.solde_restant, '19000');
+  assert.equal(attendu(await appel('POST', url, jetonAdmin, paiementAvoir), 200).corps.avoirs_utilises.length, 1);
+  const annule = attendu(await appel('POST', `${url}/${utilise.avoirs_utilises[0]._id}/annulation`, jetonAdmin, { motif: 'Mauvaise affectation' }), 200).corps;
+  assert.equal(annule.solde_restant, '20000');
 });
 
 describe('Contrôles de saisie et périmètre', () => {

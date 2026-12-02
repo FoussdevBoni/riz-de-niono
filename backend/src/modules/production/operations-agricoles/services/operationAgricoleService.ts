@@ -7,6 +7,7 @@ import { erreurs } from '../../../../http/erreurs/erreurApplication.js';
 import { construirePage, type PageResultats, type ParametresPagination } from '../../../../http/pagination/paginationUtils.js';
 import {
   authentificationService,
+  couvreSiteOperation,
   type ContexteSession,
 } from '../../../authentification/services/authentificationService.js';
 import { journalOperationService } from '../../../journal-operations/services/journalOperationService.js';
@@ -14,7 +15,7 @@ import { produitService } from '../../../produits/services/produitService.js';
 import { stockService } from '../../../stock/services/stockService.js';
 import { campagneAgricoleService } from '../../campagnes-agricoles/services/campagneAgricoleService.js';
 import { equipeProductionService } from '../../equipes-production/services/equipeProductionService.js';
-import { siteProductionService } from '../../sites-production/services/siteProductionService.js';
+import { filtreSiteProduction, verifierContexteProduction } from '../../services/contexteProduction.js';
 import { typeOperationAgricoleService } from '../../types-operations-agricoles/services/typeOperationAgricoleService.js';
 import { OperationAgricoleModel, type DocumentOperationAgricole } from '../models/operationAgricoleModel.js';
 
@@ -27,8 +28,10 @@ export interface IntrantSaisi {
 
 export interface OperationAgricolePublique {
   _id: string;
-  campagne_id: string;
-  site_id: string;
+  a_completer: boolean;
+  champs_manquants: string[];
+  campagne_id: string | null;
+  site_id: string | null;
   type_operation_id: string;
   equipe_id: string | null;
   date_operation: Date;
@@ -46,8 +49,8 @@ export interface OperationAgricolePublique {
 }
 
 export interface DonneesOperationAgricole {
-  campagne_id?: string;
-  site_id?: string;
+  campagne_id?: string | null;
+  site_id?: string | null;
   type_operation_id?: string;
   equipe_id?: string | null;
   date_operation?: Date;
@@ -61,8 +64,10 @@ const versChaine = (id: unknown) => (id ? String(id) : null);
 function formater(operation: DocumentOperationAgricole): OperationAgricolePublique {
   return {
     _id: String(operation._id),
-    campagne_id: String(operation.campagne_id),
-    site_id: String(operation.site_id),
+    a_completer: !operation.site_id || !operation.campagne_id,
+    champs_manquants: [...(!operation.site_id ? ['site_id'] : []), ...(!operation.campagne_id ? ['campagne_id'] : [])],
+    campagne_id: operation.campagne_id ? String(operation.campagne_id) : null,
+    site_id: operation.site_id ? String(operation.site_id) : null,
     type_operation_id: String(operation.type_operation_id),
     equipe_id: versChaine(operation.equipe_id),
     date_operation: operation.date_operation,
@@ -95,7 +100,7 @@ function versLignes(intrants: readonly IntrantSaisi[]) {
 
 async function trouverVisible(contexte: ContexteSession, id: string): Promise<DocumentOperationAgricole> {
   const operation = await OperationAgricoleModel.findById(id).lean<DocumentOperationAgricole>();
-  if (!operation || !authentificationService.couvreSites(contexte, [String(operation.site_id)])) {
+  if (!operation || !(operation.site_id ? couvreSiteOperation(contexte, String(operation.site_id)) : contexte.perimetre_general)) {
     throw erreurs.ressourceIntrouvable('Opération agricole introuvable.');
   }
   return operation;
@@ -109,11 +114,9 @@ async function verifierIntrants(intrants: readonly { produit_id: string }[]): Pr
 
 async function verifierSaisie(
   contexte: ContexteSession,
-  donnees: { campagne_id: string; site_id: string; type_operation_id?: string; equipe_id?: string | null; intrants?: IntrantSaisi[] },
+  donnees: { campagne_id?: string | null; site_id?: string | null; type_operation_id?: string; equipe_id?: string | null; intrants?: IntrantSaisi[] },
 ): Promise<void> {
-  authentificationService.exigerSite(contexte, donnees.site_id);
-  await campagneAgricoleService.verifierRattachement(donnees.campagne_id, donnees.site_id);
-  await siteProductionService.verifierSitesAttribuables([donnees.site_id], 'site_id');
+  await verifierContexteProduction(contexte, donnees.campagne_id ?? null, donnees.site_id ?? null);
   if (donnees.type_operation_id) await typeOperationAgricoleService.verifierTypeAttribuable(donnees.type_operation_id);
   if (donnees.equipe_id) await equipeProductionService.verifierEquipeAttribuable(donnees.equipe_id);
   if (donnees.intrants) await verifierIntrants(donnees.intrants);
@@ -130,7 +133,7 @@ export const operationAgricoleService = {
     filtres: { campagne_id?: string; site_id?: string; statut?: StatutOperation },
     pagination: ParametresPagination,
   ): Promise<PageResultats<OperationAgricolePublique>> {
-    const filtre: Record<string, unknown> = authentificationService.filtreParSite(contexte, filtres.site_id);
+    const filtre = filtreSiteProduction(contexte, filtres.site_id);
     if (filtres.campagne_id) filtre.campagne_id = filtres.campagne_id;
     if (filtres.statut) filtre.statut = filtres.statut;
     const [operations, total] = await Promise.all([
@@ -150,7 +153,7 @@ export const operationAgricoleService = {
 
   async creer(
     contexte: ContexteSession,
-    donnees: Required<Pick<DonneesOperationAgricole, 'campagne_id' | 'site_id' | 'type_operation_id' | 'date_operation'>> &
+    donnees: Required<Pick<DonneesOperationAgricole, 'type_operation_id' | 'date_operation'>> &
       DonneesOperationAgricole,
   ): Promise<OperationAgricolePublique> {
     await verifierSaisie(contexte, donnees);
@@ -193,10 +196,10 @@ export const operationAgricoleService = {
         statut: operation.statut,
       });
     }
-    await campagneAgricoleService.verifierRattachement(String(operation.campagne_id), String(operation.site_id));
+    if (operation.campagne_id && operation.site_id) await campagneAgricoleService.verifierRattachement(String(operation.campagne_id), String(operation.site_id));
     await verifierSaisie(contexte, {
-      campagne_id: donnees.campagne_id ?? String(operation.campagne_id),
-      site_id: donnees.site_id ?? String(operation.site_id),
+      campagne_id: donnees.campagne_id === undefined ? operation.campagne_id?.toString() ?? null : donnees.campagne_id,
+      site_id: donnees.site_id === undefined ? operation.site_id?.toString() ?? null : donnees.site_id,
       type_operation_id: donnees.type_operation_id,
       equipe_id: donnees.equipe_id,
       intrants: donnees.intrants,
@@ -229,9 +232,7 @@ export const operationAgricoleService = {
     if (operation.statut === 'annulee') {
       throw erreurs.conflit('transition_invalide', 'Une opération annulée ne peut pas être validée.', { statut: operation.statut });
     }
-    await campagneAgricoleService.verifierRattachement(String(operation.campagne_id), String(operation.site_id), {
-      exigerOuverte: true,
-    });
+    if (operation.campagne_id && operation.site_id) await campagneAgricoleService.verifierRattachement(String(operation.campagne_id), String(operation.site_id), { exigerOuverte: true });
     const intrants = operation.intrants.map((intrant) => ({
       ligne_id: String(intrant.ligne_id),
       produit_id: String(intrant.produit_id),
@@ -261,11 +262,33 @@ export const operationAgricoleService = {
     return terminerTransition(contexte, id, 'validee');
   },
 
+  async rattacher(contexte: ContexteSession, id: string, campagneId: string, siteId: string): Promise<OperationAgricolePublique> {
+    const operation = await trouverVisible(contexte, id);
+    if (operation.statut === 'annulee') throw erreurs.conflit('operation_non_modifiable', 'Un travail annulé ne se rattache plus.');
+    if (!authentificationService.possedePermission(contexte, 'operations_agricoles', operation.statut === 'validee' ? 'validation' : 'saisie')) {
+      throw erreurs.accesRefuse('Vous ne pouvez pas modifier le rattachement de ce travail.');
+    }
+    if (operation.campagne_id && operation.site_id) {
+      await campagneAgricoleService.verifierRattachement(String(operation.campagne_id), String(operation.site_id));
+    }
+    await verifierContexteProduction(contexte, campagneId, siteId, { exigerOuverte: true, dateOperation: operation.date_operation });
+    await executerTransaction(async (session) => {
+      const resultat = await OperationAgricoleModel.updateOne({
+        _id: id, statut: operation.statut, updated_at: operation.updated_at,
+      }, { $set: { campagne_id: campagneId, site_id: siteId } }, { session });
+      if (!resultat.matchedCount) throw erreurs.conflit('operation_modifiee', 'La fiche a changé. Rechargez-la avant de la rattacher.');
+      await journalOperationService.enregistrer({
+        utilisateur_id: contexte.utilisateur_id, action: 'modification', collection: 'operations_agricoles', document_id: id,
+      }, session);
+    });
+    return operationAgricoleService.consulter(contexte, id);
+  },
+
   /** Annule un brouillon, ou contrepasse une opération validée (les intrants reviennent en stock). */
   async annuler(contexte: ContexteSession, id: string, motif: string): Promise<OperationAgricolePublique> {
     const operation = await trouverVisible(contexte, id);
     if (operation.statut === 'annulee') return formater(operation);
-    await campagneAgricoleService.verifierRattachement(String(operation.campagne_id), String(operation.site_id));
+    if (operation.campagne_id && operation.site_id) await campagneAgricoleService.verifierRattachement(String(operation.campagne_id), String(operation.site_id));
 
     await executerTransaction(async (session) => {
       const reservation = await OperationAgricoleModel.updateOne(

@@ -17,11 +17,12 @@ import type { DonneesOperationTransformation, OperationTransformation } from '..
 interface LigneResultat {
   cle: number;
   produitId: string;
+  formatId: string;
   quantite: string;
 }
 
 let compteur = 0;
-const nouvelleLigne = (produitId = '', quantite = ''): LigneResultat => ({ cle: ++compteur, produitId, quantite });
+const nouvelleLigne = (produitId = '', quantite = '', formatId = ''): LigneResultat => ({ cle: ++compteur, produitId, quantite, formatId });
 
 /**
  * Saisie d'une opération de transformation (création ou modification d'un brouillon) : unité active
@@ -55,7 +56,7 @@ export function OperationTransformationFormulaire({
   const [paddyId, setPaddyId] = useChampBrouillon('paddyId', operation?.paddy_produit_id ?? '');
   const [quantitePaddy, setQuantitePaddy] = useChampBrouillon('quantitePaddy', decimalVersSaisie(operation?.quantite_paddy));
   const [lignes, setLignes] = useChampBrouillon<LigneResultat[]>('lignes', () =>
-    operation ? operation.resultats.map((resultat) => nouvelleLigne(resultat.produit_id, resultat.quantite)) : [nouvelleLigne()],
+    operation ? operation.resultats.map((resultat) => nouvelleLigne(resultat.produit_id, resultat.quantite, resultat.format_id ?? '')) : [nouvelleLigne()],
   );
   const [note, setNote] = useChampBrouillon('note', operation?.note_ecart ?? '');
   const { envoi, executer, erreurChamp, erreurGenerale } = useEnvoiFormulaire();
@@ -102,7 +103,7 @@ export function OperationTransformationFormulaire({
           date_operation: date,
           paddy_produit_id: paddyId,
           quantite_paddy: decimalSaisi(quantitePaddy) ?? '',
-          resultats: lignes.map((ligne) => ({ produit_id: ligne.produitId, quantite: decimalSaisi(ligne.quantite) ?? '' })),
+          resultats: lignes.map((ligne) => ({ produit_id: ligne.produitId, ...(ligne.formatId ? { format_id: ligne.formatId } : {}), quantite: decimalSaisi(ligne.quantite) ?? '' })),
           note_ecart: texteFacultatif(note),
         },
         valider,
@@ -176,20 +177,24 @@ export function OperationTransformationFormulaire({
         {lignes.map((ligne, index) => {
           const obtenu = produit(ligne.produitId);
           const options = utilisables
-            .filter((element) => element._id !== paddyId && (element._id === ligne.produitId || !lignes.some((autre) => autre.produitId === element._id)))
+            .filter((element) => element._id !== paddyId)
             .map((element) => ({ valeur: element._id, libelle: element.nom }));
-          const part = consomme > 0 ? (Number(decimalSaisi(ligne.quantite) ?? 0) / consomme) * 100 : 0;
+          const format = obtenu?.formats?.find((element) => element._id === ligne.formatId);
+          const part = consomme > 0 ? (Number(decimalSaisi(ligne.quantite) ?? 0) * Number(format?.contenance ?? 1) / consomme) * 100 : 0;
           return (
             <div key={ligne.cle} className="ligne-intrant">
               <ChampSelection
                 libelle={`Produit obtenu ${index + 1}`}
                 options={options}
                 value={ligne.produitId}
-                onChange={(evenement) => changerLigne(ligne.cle, { produitId: evenement.target.value })}
+                onChange={(evenement) => changerLigne(ligne.cle, { produitId: evenement.target.value, formatId: '' })}
                 erreur={erreurChamp(`resultats[${index}].produit_id`)}
               />
+              {!!obtenu?.formats?.length && <ChampSelection libelle="Format obtenu" libelleVide="Format d’origine"
+                value={ligne.formatId ?? ''} options={obtenu.formats.filter((element) => element.actif).map((element) => ({ valeur: element._id, libelle: element.libelle }))}
+                onChange={(evenement) => changerLigne(ligne.cle, { formatId: evenement.target.value })} />}
               <ChampFormulaire
-                libelle={`Quantité${obtenu ? ` (${obtenu.unite_stock})` : ''}`}
+                libelle={`Quantité${obtenu && !format ? ` (${obtenu.unite_stock})` : ''}`}
                 inputMode="decimal"
                 value={ligne.quantite}
                 onChange={(evenement) => changerLigne(ligne.cle, { quantite: evenement.target.value })}

@@ -14,7 +14,7 @@ import { EtatVide } from '../../components/EtatVide';
 import { Pagination } from '../../components/Pagination';
 import { PastilleStatut } from '../../components/PastilleStatut';
 import { SelectFiltre } from '../../components/SelectFiltre';
-import { useActiviteCourante } from '../../hooks/useActiviteCourante';
+import { useActiviteCourante, useFiltreActivite } from '../../hooks/useActiviteCourante';
 import { useFiltresUrl } from '../../hooks/useFiltresUrl';
 import { libelleReference } from '../../hooks/useOptionsReference';
 import { useRequete } from '../../hooks/useRequete';
@@ -24,10 +24,13 @@ import { optionsClients, useClientsReference } from '../../modules/commercialisa
 import { OPTIONS_STATUT_PRODUCTION, STATUTS_PRODUCTION } from '../../modules/production/productions/utils/statutProduction';
 import { useProduitsReference } from '../../modules/produits/hooks/useProduitsReference';
 import { useStocksDisponibles } from '../../modules/stock/hooks/useStocksDisponibles';
-import { VenteFormulaire } from '../../modules/ventes/components/VenteFormulaire';
+import { VenteFormulaire, type EnregistrementVente } from '../../modules/ventes/components/VenteFormulaire';
+import { clientService } from '../../modules/commercialisation/clients/services/clientService';
 import { venteService } from '../../modules/ventes/services/venteService';
-import type { ActiviteVente, DonneesVente } from '../../modules/ventes/types/venteTypes';
+import type { ActiviteVente } from '../../modules/ventes/types/venteTypes';
 import { estNul, formaterDate, formaterMontant } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
+import { FiltreActivite } from '../../components/FiltreActivite';
 
 const FILTRES = ['client_id', 'statut', 'page'] as const;
 
@@ -40,8 +43,8 @@ function useActiviteVente(): ActiviteVente {
 /** /:activite/ventes : ventes de l'activité ouverte, filtres client et statut, avec solde et trop-perçu. */
 export function VentesPage() {
   const { profil } = useSession();
-  const activite = useActiviteVente();
-  const base = `/${activite}/ventes`;
+  const activite = useFiltreActivite() as ActiviteVente | undefined;
+  const base = `${cheminModule('ventes')}`;
   const { filtres, definir, reinitialiser } = useFiltresUrl(FILTRES);
   const page = Number(filtres.page ?? 1);
   const requete = useRequete(
@@ -54,11 +57,7 @@ export function VentesPage() {
     <section>
       <EnTetePage
         titre="Ventes"
-        sousTitre={
-          activite === 'production'
-            ? 'Ventes directes de la production : lignes, prix, paiements et solde.'
-            : 'Ventes de commandes livrées et ventes directes : lignes, prix, paiements et solde.'
-        }
+        sousTitre="Ventes directes et ventes des livraisons : lignes, prix, paiements et reste à payer."
         actions={
           possedePermission(profil, 'ventes', 'saisie') && (
             <Link to={`${base}/nouveau${filtres.client_id ? `?client_id=${filtres.client_id}` : ''}`} className="bouton">
@@ -68,6 +67,7 @@ export function VentesPage() {
         }
       />
       <div className="barre-filtres" role="search" aria-label="Filtres des ventes">
+        <FiltreActivite activites={['production', 'commercialisation']} />
         {clients.length > 0 && (
           <SelectFiltre libelle="Client" libelleTous="Tous les clients" valeur={filtres.client_id ?? ''} options={clients} onChange={(valeur) => definir('client_id', valeur)} />
         )}
@@ -152,11 +152,36 @@ export function VentesPage() {
   );
 }
 
-/** Enregistre puis, si demandé, valide ; un refus de validation réutilise ensuite le même brouillon. */
+/**
+ * Enregistrement d'une vente : vente rapide (tout en une transaction), ou brouillon puis validation.
+ * Un nouveau client saisi pour un brouillon est créé d'abord ; un refus de validation réutilise le brouillon.
+ */
 function useEnregistrement(base: string, idExistant?: string) {
   const navigate = useNavigationEdition();
   const idCree = useRef<string | null>(idExistant ?? null);
-  return async (donnees: DonneesVente, valider: boolean) => {
+  const cle = useRef(crypto.randomUUID());
+  return async ({ mode, vente, nouveau_client, paiement, avoir }: EnregistrementVente) => {
+    if (mode === 'rapide') {
+      const enregistree = await venteService.enregistrerRapide(
+        {
+          ...(nouveau_client ? { nouveau_client: { nom: nouveau_client.nom.trim(), telephone: nouveau_client.telephone.trim() || undefined } } : { client_id: vente.client_id }),
+          activite: vente.activite,
+          date_vente: vente.date_vente,
+          lignes: vente.lignes,
+          ...(paiement ? { paiement } : {}),
+          ...(avoir ? { avoir } : {}),
+        },
+        cle.current,
+      );
+      navigate(`${base}/${enregistree._id}`, { state: { message: Number(enregistree.solde) > 0 ? 'Vente enregistrée. Il reste un montant à payer.' : 'Vente enregistrée et payée.' } });
+      return;
+    }
+    let donnees = vente;
+    if (nouveau_client && !donnees.client_id) {
+      const client = await clientService.creer({ nom: nouveau_client.nom.trim(), telephone: nouveau_client.telephone.trim() || null });
+      donnees = { ...donnees, client_id: client._id };
+    }
+    const valider = mode === 'valider';
     let id = idCree.current;
     if (id) {
       const { activite: _activite, ...modifiables } = donnees;
@@ -170,26 +195,30 @@ function useEnregistrement(base: string, idExistant?: string) {
   };
 }
 
-function useReferencesVente(activite: ActiviteVente) {
+function useReferencesVente() {
   const { profil } = useSession();
   return {
     clients: useClientsReference(profil),
-    produits: useProduitsReference(profil, activite),
+    produits: useProduitsReference(profil, undefined, true),
     stocks: useStocksDisponibles(possedePermission(profil, 'stock')),
+    activites: (['commercialisation', 'production'] as ActiviteVente[]).filter((code) => profil?.activites.includes(code)),
     peutValider: possedePermission(profil, 'ventes', 'validation'),
+    peutEncaisser: possedePermission(profil, 'encaissements', 'saisie') && possedePermission(profil, 'encaissements', 'validation'),
+    peutCreerClient: possedePermission(profil, 'clients', 'saisie'),
+    peutMettreEnSacs: possedePermission(profil, 'conditionnements', 'saisie'),
   };
 }
 
 /** /:activite/ventes/nouveau : vente directe de l'activité ouverte (les ventes de commande naissent à la livraison). */
 export function VenteNouveauPage() {
   const activite = useActiviteVente();
-  const base = `/${activite}/ventes`;
+  const base = `${cheminModule('ventes')}`;
   const [parametres] = useSearchParams();
-  const references = useReferencesVente(activite);
+  const references = useReferencesVente();
   const enregistrer = useEnregistrement(base);
   return (
     <section>
-      <EnTetePage titre="Vente directe" sousTitre="La vente est créée en brouillon ; sa validation sort les produits du stock." />
+      <EnTetePage titre="Vendre" sousTitre="Client, produits, sacs préparés et paiement en une seule saisie." />
       <VenteFormulaire {...references} activite={activite} clientInitial={parametres.get('client_id') ?? undefined} retour={base} onEnregistrer={enregistrer} />
     </section>
   );
@@ -198,10 +227,9 @@ export function VenteNouveauPage() {
 /** /:activite/ventes/:id/modifier : seul le brouillon d'une vente directe se modifie. */
 export function VenteModifierPage() {
   const { id = '' } = useParams();
-  const activite = useActiviteVente();
-  const base = `/${activite}/ventes`;
+  const base = `${cheminModule('ventes')}`;
   const requete = useRequete((signal) => venteService.consulter(id, signal), [id]);
-  const references = useReferencesVente(requete.donnees?.activite ?? activite);
+  const references = useReferencesVente();
   const enregistrer = useEnregistrement(base, id);
   return (
     <section>

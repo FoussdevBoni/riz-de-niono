@@ -22,9 +22,10 @@ import { OPTIONS_STATUT_PRODUCTION, STATUTS_PRODUCTION } from '../../modules/pro
 import { optionsSites, useSitesReference } from '../../modules/production/sites-production/hooks/useSitesProduction';
 import { optionsProduits, useProduitsReference } from '../../modules/produits/hooks/useProduitsReference';
 import { formaterDate, formaterNombre, formaterQuantite } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 const FILTRES = ['campagne_id', 'site_id', 'statut', 'page'] as const;
-const BASE = '/production/productions';
+const BASE = cheminModule('productions');
 
 /** /production/productions : récoltes du périmètre, filtres campagne, site et statut. */
 export function ProductionsPage() {

@@ -21,6 +21,25 @@ function lireCoordonnees(donnees: Donnees): DonneesParametres['coordonnees'] {
   };
 }
 
+function lireFiscal(donnees: Donnees): DonneesParametres['fiscal'] {
+  const valeur = donnees.fiscal;
+  if (valeur === undefined) return undefined;
+  if (valeur === null || typeof valeur !== 'object' || Array.isArray(valeur)) {
+    throw erreurs.donneesInvalides('Le champ fiscal doit être un objet (nif, rccm, taux_tva, mentions).', { champ: 'fiscal' });
+  }
+  const fiscal = valeur as Donnees;
+  const taux = fiscal.taux_tva;
+  if (taux !== undefined && taux !== null && (typeof taux !== 'number' || taux < 0 || taux > 100)) {
+    throw erreurs.donneesInvalides('Le taux de TVA est un pourcentage entre 0 et 100, ou vide.', { champ: 'fiscal.taux_tva' });
+  }
+  return {
+    nif: lireEffacable(fiscal, 'nif', (d, champ) => lireChaine(d, champ, { max: 60 })),
+    rccm: lireEffacable(fiscal, 'rccm', (d, champ) => lireChaine(d, champ, { max: 60 })),
+    taux_tva: taux as number | null | undefined,
+    mentions: lireEffacable(fiscal, 'mentions', (d, champ) => lireChaine(d, champ, { max: 500 })),
+  };
+}
+
 /** Contrôleur /parametres-entreprise : lit la requête, appelle parametreEntrepriseService et répond. */
 export const parametreEntrepriseController = {
   async consulter(_requete: Request, reponse: Response) {
@@ -38,6 +57,8 @@ export const parametreEntrepriseController = {
         nom: lireChaine(donnees, 'nom', { max: 150 }),
         coordonnees: lireCoordonnees(donnees),
         devise,
+        whatsapp: lireEffacable(donnees, 'whatsapp', (d, champ) => lireChaine(d, champ, { max: 30 })),
+        fiscal: lireFiscal(donnees),
       }),
     );
   },

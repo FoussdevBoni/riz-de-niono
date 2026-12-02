@@ -19,6 +19,7 @@ import { lienOrigine } from '../../modules/stock/utils/lienOrigine';
 import { LIBELLES_ORIGINE, LIBELLES_SENS, OPTIONS_ORIGINE, OPTIONS_SENS } from '../../modules/stock/utils/libellesStock';
 import { formaterDate, formaterQuantite } from '../../utils/formatage';
 import { finDeJournee } from '../../utils/saisie';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 const FILTRES = ['produit_id', 'sens', 'origine_type', 'date_debut', 'date_fin', 'page'] as const;
 
@@ -53,7 +54,7 @@ export function MouvementsStockPage() {
         titre="Mouvements de stock"
         sousTitre="Entrées et sorties générées par les opérations validées, avec leur origine."
         actions={
-          <Link to={`/${activite}/stock`} className="bouton bouton--secondaire">
+          <Link to={`${cheminModule('stock')}`} className="bouton bouton--secondaire">
             Stock disponible
           </Link>
         }
@@ -103,9 +104,9 @@ export function MouvementsStockPage() {
                       const lien = lienOrigine(profil, mouvement.origine_type, mouvement.origine_id, activite);
                       const origine = `${LIBELLES_ORIGINE[mouvement.origine_type]}${mouvement.annule_mouvement_id ? ' · contre-écriture' : ''}`;
                       return (
-                        <TableRow key={mouvement._id} actions={<ActionsFiche to={`/${activite}/mouvements-stock/${mouvement._id}`} />}>
+                        <TableRow key={mouvement._id} actions={<ActionsFiche to={`${cheminModule('mouvements-stock')}/${mouvement._id}`} />}>
                           <th scope="row">
-                            <Link to={`/${activite}/mouvements-stock/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
+                            <Link to={`${cheminModule('mouvements-stock')}/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
                           </th>
                           <td>{produit?.nom ?? mouvement.produit_nom ?? 'Produit hors catalogue'}</td>
                           <td className={mouvement.sens}>{LIBELLES_SENS[mouvement.sens]}</td>

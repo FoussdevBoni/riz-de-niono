@@ -13,7 +13,7 @@ import { EnTetePage } from '../../components/EnTetePage';
 import { EtatVide } from '../../components/EtatVide';
 import { Pagination } from '../../components/Pagination';
 import { PastilleStatut } from '../../components/PastilleStatut';
-import { usePerimetreOperations } from '../../hooks/useActiviteCourante';
+import { useFiltreActivite, usePerimetreOperations } from '../../hooks/useActiviteCourante';
 import { useFiltresUrl } from '../../hooks/useFiltresUrl';
 import { libelleReference } from '../../hooks/useOptionsReference';
 import { useRequete } from '../../hooks/useRequete';
@@ -29,11 +29,13 @@ import { reglementFournisseurService } from '../../modules/reglements-fournisseu
 import type { DonneesReglementFournisseur } from '../../modules/reglements-fournisseurs/types/reglementFournisseurTypes';
 import { LIBELLES_MODES } from '../../modules/reglements-fournisseurs/utils/libellesReglements';
 import { formaterDate, formaterMontant } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
+import { FiltreActivite } from '../../components/FiltreActivite';
 
 const FILTRES = ['achat_id', 'page'] as const;
 
 function useBase() {
-  return `/${usePerimetreOperations()}/reglements-fournisseurs`;
+  return `${cheminModule('reglements-fournisseurs')}`;
 }
 
 /** Libellé d'un achat : fournisseur, date et total. */
@@ -49,7 +51,7 @@ function useLibelleAchat() {
  */
 export function ReglementsFournisseursPage() {
   const { profil } = useSession();
-  const activite = usePerimetreOperations();
+  const activite = useFiltreActivite();
   const base = useBase();
   const { filtres, definir, reinitialiser } = useFiltresUrl(FILTRES);
   const page = Number(filtres.page ?? 1);
@@ -78,9 +80,10 @@ export function ReglementsFournisseursPage() {
       />
       {filtres.achat_id && (
         <div className="barre-filtres">
+          <FiltreActivite general />
           <p className="texte-doux">
             Règlements de l’achat{' '}
-            <Link to={`/${activite}/achats/${filtres.achat_id}`}>{achatFiltre ? libelleAchat(achatFiltre) : 'Achat indisponible'}</Link>
+            <Link to={`${cheminModule('achats')}/${filtres.achat_id}`}>{achatFiltre ? libelleAchat(achatFiltre) : 'Achat indisponible'}</Link>
             {achatFiltre && <> · solde dû {formaterMontant(achatFiltre.solde_restant)}</>}
           </p>
           <button type="button" className="bouton bouton--fantome-sombre" onClick={reinitialiser}>
@@ -202,7 +205,7 @@ export function ReglementFournisseurNouveauPage() {
         libelleAchat={libelleAchat}
         achatInitial={achatInitial}
         peutValider={possedePermission(profil, 'reglements_fournisseurs', 'validation')}
-        retour={achatInitial ? `/${activite}/achats/${achatInitial}` : base}
+        retour={achatInitial ? `${cheminModule('achats')}/${achatInitial}` : base}
         onEnregistrer={enregistrer}
       />
     </section>

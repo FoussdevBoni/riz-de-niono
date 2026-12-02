@@ -34,6 +34,7 @@ import { LIBELLES_SENS } from '../../modules/stock/utils/libellesStock';
 import { useUnitesReference } from '../../modules/transformation/unites-transformation/hooks/useUnitesReference';
 import { codeErreur, detailsErreur, messageErreur } from '../../utils/erreurs';
 import { estNul, formaterDate, formaterMontant, formaterQuantite } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 type Action = 'valider' | 'receptionner' | 'annuler';
 
@@ -52,11 +53,16 @@ export function AchatPage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
   const activite = usePerimetreOperations();
-  const base = `/${activite}/achats`;
+  const base = `${cheminModule('achats')}`;
   const messageInitial = useMessageNavigation();
   const [message, setMessage] = useState(messageInitial);
   const actionListe = useActionListe<Action>(['valider', 'annuler', 'receptionner']);
   const [action, setAction] = useState<Action | null>(actionListe);
+  const [ouvrirAvoir, setOuvrirAvoir] = useState(false);
+  const [avoirChoisi, setAvoirChoisi] = useState('');
+  const [montantAvoir, setMontantAvoir] = useState('');
+  const [cleAvoir, setCleAvoir] = useState(() => crypto.randomUUID());
+  const [annulerAvoir, setAnnulerAvoir] = useState('');
   const [retourOuvert, setRetourOuvert] = useState(false);
   const [quantitesRetour, setQuantitesRetour] = useState<Record<string, string>>({});
   const [traitementRetour, setTraitementRetour] = useState<TraitementRetour>('aucun');
@@ -79,6 +85,8 @@ export function AchatPage() {
   const mouvements = useMouvementsOrigine(achat && aRecu ? { type: 'achat', id, version: achat.updated_at } : null, consulteStock);
 
   const peutValider = possedePermission(profil, 'achats', 'validation');
+  const peutUtiliserAvoir = peutValider && possedePermission(profil, 'retours_fournisseurs', 'validation');
+  const avoirs = useRequete((signal) => ouvrirAvoir ? achatService.avoirsDisponibles(id, signal) : Promise.resolve({ items: [] }), [id, ouvrirAvoir]);
   const peutRegler =
     achat?.statut === 'validee' &&
     Number(achat.solde_restant) > 0 &&
@@ -160,8 +168,11 @@ export function AchatPage() {
                   Modifier
                 </Link>
               )}
+              {achat.statut === 'validee' && Number(achat.solde_restant) > 0 && peutUtiliserAvoir && (
+                <button type="button" className="bouton bouton--secondaire" onClick={() => setOuvrirAvoir(true)}>Utiliser un avoir</button>
+              )}
               {peutRegler && (
-                <Link to={`/${activite}/reglements-fournisseurs/nouveau?achat_id=${id}`} className="bouton bouton--secondaire">
+                <Link to={`${cheminModule('reglements-fournisseurs')}/nouveau?achat_id=${id}`} className="bouton bouton--secondaire">
                   Saisir un règlement
                 </Link>
               )}
@@ -180,7 +191,7 @@ export function AchatPage() {
                   Retour fournisseur
                 </button>
               )}
-              {achat.statut !== 'annulee' && peutValider && !achat.retours?.length && (
+              {achat.statut !== 'annulee' && peutValider && !achat.retours?.length && !achat.avoirs_utilises?.some((avoir) => !avoir.annule_at) && (
                 <button type="button" className="bouton bouton--danger" onClick={() => setAction('annuler')}>
                   Annuler
                 </button>
@@ -215,7 +226,7 @@ export function AchatPage() {
                   [
                     'Fournisseur',
                     activite !== 'general' && possedePermission(profil, 'fournisseurs') ? (
-                      <Link key="fournisseur" to={`/${activite}/fournisseurs/${fiche.fournisseur_id}`}>
+                      <Link key="fournisseur" to={`${cheminModule('fournisseurs')}/${fiche.fournisseur_id}`}>
                         {libelleReference(fournisseurs, fiche.fournisseur_id, 'Nom du fournisseur indisponible')}
                       </Link>
                     ) : (
@@ -302,7 +313,7 @@ export function AchatPage() {
                       {reglements.map((reglement) => (
                         <tr key={reglement._id}>
                           <th scope="row">
-                            <Link to={`/${activite}/reglements-fournisseurs/${reglement._id}`}>{formaterDate(reglement.date_paiement)}</Link>
+                            <Link to={`${cheminModule('reglements-fournisseurs')}/${reglement._id}`}>{formaterDate(reglement.date_paiement)}</Link>
                           </th>
                           <td>{LIBELLES_MODES[reglement.mode]}</td>
                           <td className="nombre">{formaterMontant(reglement.montant)}</td>
@@ -338,7 +349,7 @@ export function AchatPage() {
                         <tr key={mouvement._id}>
                           <th scope="row">
                             {activite === 'general' ? formaterDate(mouvement.date_mouvement) : (
-                              <Link to={`/${activite}/mouvements-stock/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
+                              <Link to={`${cheminModule('mouvements-stock')}/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
                             )}
                           </th>
                           <td>{produit(mouvement.produit_id)?.nom ?? mouvement.produit_nom ?? 'Produit hors catalogue'}</td>
@@ -358,6 +369,45 @@ export function AchatPage() {
           </>
         )}
       </BlocRequete>
+      {!!achat?.avoirs_utilises?.length && <div className="carte">
+        <h2>Avoirs utilisés</h2>
+        <ul>{achat.avoirs_utilises.map((avoir) => <li key={avoir._id}>
+          {formaterDate(avoir.date)} · {formaterMontant(avoir.montant)}
+          {avoir.annule_at ? ' · Utilisation annulée' : peutUtiliserAvoir && (
+            <button className="bouton bouton--secondaire bouton--petit" type="button" onClick={() => setAnnulerAvoir(avoir._id)}>Annuler l’utilisation</button>
+          )}
+        </li>)}</ul>
+      </div>}
+      {ouvrirAvoir && <DialogueAction titre="Utiliser un avoir fournisseur" libelleConfirmer="Utiliser l’avoir"
+        onFermer={() => setOuvrirAvoir(false)} onConfirmer={async () => {
+          const avoir = avoirs.donnees?.items.find((element) => element.retour_id === avoirChoisi);
+          if (!avoir) throw new Error('Choisissez un avoir disponible.');
+          try {
+            await achatService.utiliserAvoir(id, {
+              achat_source_id: avoir.achat_source_id, retour_id: avoir.retour_id, cle_idempotence: cleAvoir,
+              montant: montantAvoir.trim().replace(',', '.'),
+            });
+          } catch (cause) { throw new Error(messageErreur(cause)); }
+          setOuvrirAvoir(false); setAvoirChoisi(''); setMontantAvoir(''); setCleAvoir(crypto.randomUUID());
+          setMessage('Avoir appliqué à l’achat.'); requete.recharger();
+        }}>
+        <BlocRequete {...avoirs} libelleChargement="Chargement des avoirs…">
+          {({ items }) => items.length ? <>
+            <ChampSelection libelle="Avoir disponible" value={avoirChoisi} onChange={(event) => {
+              setAvoirChoisi(event.target.value);
+              const avoir = items.find((element) => element.retour_id === event.target.value);
+              setMontantAvoir(avoir && achat ? Number(avoir.solde) <= Number(achat.solde_restant) ? avoir.solde : achat.solde_restant : '');
+            }} options={items.map((avoir) => ({ valeur: avoir.retour_id, libelle: `${avoir.motif} · ${formaterMontant(avoir.solde)}` }))} />
+            <ChampFormulaire libelle="Montant à utiliser (FCFA)" inputMode="decimal" value={montantAvoir} onChange={(event) => setMontantAvoir(event.target.value)} />
+          </> : <p>Aucun avoir disponible pour ce fournisseur.</p>}
+        </BlocRequete>
+      </DialogueAction>}
+      {annulerAvoir && <DialogueAction titre="Annuler l’utilisation de l’avoir ?" libelleConfirmer="Annuler l’utilisation" danger motif
+        onFermer={() => setAnnulerAvoir('')} onConfirmer={async (motif) => {
+          try { await achatService.annulerAvoir(id, annulerAvoir, motif); }
+          catch (cause) { throw new Error(messageErreur(cause)); }
+          setAnnulerAvoir(''); requete.recharger();
+        }} />}
       {!!achat?.retours?.length && (
         <div className="carte">
           <h2>Retours fournisseurs</h2>

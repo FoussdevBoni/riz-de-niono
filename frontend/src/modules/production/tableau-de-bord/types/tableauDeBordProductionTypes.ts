@@ -18,6 +18,7 @@ export interface IndicateursProduction {
 
 /** Réponse de GET /tableaux-de-bord/production (document 04). */
 export interface TableauDeBordProduction extends IndicateursProduction {
+  recoltes_incompletes: number;
   filtres: { campagne_id: string | null; site_id: string | null };
   par_site: (IndicateursProduction & { site_id: string })[];
 }

@@ -17,7 +17,7 @@ import { FicheDonnees } from '../../components/FicheDonnees';
 import { Pagination } from '../../components/Pagination';
 import { PastilleStatut } from '../../components/PastilleStatut';
 import { SelectFiltre } from '../../components/SelectFiltre';
-import { usePerimetreOperations } from '../../hooks/useActiviteCourante';
+import { useFiltreActivite, usePerimetreOperations } from '../../hooks/useActiviteCourante';
 import { useFiltresUrl } from '../../hooks/useFiltresUrl';
 import { useMessageNavigation } from '../../hooks/useMessageNavigation';
 import { libelleReference } from '../../hooks/useOptionsReference';
@@ -35,6 +35,8 @@ import type { Activite, Profil } from '../../modules/profil/types/profilTypes';
 import { useUnitesReference } from '../../modules/transformation/unites-transformation/hooks/useUnitesReference';
 import { useTypesDepensesReference } from '../../modules/types-depenses/hooks/useTypesDepensesReference';
 import { formaterDate, formaterMontant } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
+import { FiltreActivite } from '../../components/FiltreActivite';
 
 const FILTRES = ['type_depense_id', 'campagne_id', 'site_id', 'page'] as const;
 
@@ -53,8 +55,8 @@ function useReferencesDepense(profil: Profil | null, activite: Activite | 'gener
 /** /:activite/depenses : dépenses de l'activité ouverte ; en production, filtres campagne et site en plus du type. */
 export function DepensesPage() {
   const { profil } = useSession();
-  const activite = usePerimetreOperations();
-  const base = `/${activite}/depenses`;
+  const activite = useFiltreActivite();
+  const base = `${cheminModule('depenses')}`;
   const { filtres, definir, reinitialiser } = useFiltresUrl(FILTRES);
   const page = Number(filtres.page ?? 1);
   const enProduction = activite === 'production';
@@ -73,7 +75,7 @@ export function DepensesPage() {
       ),
     [activite, filtres.type_depense_id, filtres.campagne_id, filtres.site_id, page],
   );
-  const references = useReferencesDepense(profil, activite);
+  const references = useReferencesDepense(profil, activite ?? null);
   const types = references.types.map((type) => ({ valeur: type._id, libelle: type.nom }));
   const campagnes = optionsCampagnes(references.campagnes);
   const sites = optionsSites(references.sites);
@@ -92,6 +94,7 @@ export function DepensesPage() {
         }
       />
       <div className="barre-filtres" role="search" aria-label="Filtres des dépenses">
+          <FiltreActivite general />
         {types.length > 0 && <SelectFiltre libelle="Type" libelleTous="Tous les types" valeur={filtres.type_depense_id ?? ''} options={types} onChange={(valeur) => definir('type_depense_id', valeur)} />}
         {enProduction && campagnes.length > 0 && (
           <SelectFiltre libelle="Campagne" libelleTous="Toutes les campagnes" valeur={filtres.campagne_id ?? ''} options={campagnes} onChange={(valeur) => definir('campagne_id', valeur)} />
@@ -180,9 +183,9 @@ export function DepensesPage() {
 export function DepenseNouveauPage() {
   const { profil } = useSession();
   const activite = usePerimetreOperations();
-  const base = `/${activite}/depenses`;
+  const base = `${cheminModule('depenses')}`;
   const navigate = useNavigationEdition();
-  const references = useReferencesDepense(profil, activite);
+  const references = useReferencesDepense(profil, activite ?? null);
   return (
     <section>
       <EnTetePage titre="Nouvelle dépense" sousTitre="La dépense est enregistrée en brouillon ; le justificatif se joint depuis sa fiche." />
@@ -204,7 +207,7 @@ export function DepenseModifierPage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
   const activite = usePerimetreOperations();
-  const base = `/${activite}/depenses`;
+  const base = `${cheminModule('depenses')}`;
   const navigate = useNavigationEdition();
   const requete = useRequete((signal) => depenseService.consulter(id, signal), [id]);
   const references = useReferencesDepense(profil, requete.donnees?.activite ?? activite);
@@ -247,7 +250,7 @@ export function DepensePage() {
   const { id = '' } = useParams();
   const { profil } = useSession();
   const activite = usePerimetreOperations();
-  const base = `/${activite}/depenses`;
+  const base = `${cheminModule('depenses')}`;
   const messageInitial = useMessageNavigation();
   const [message, setMessage] = useState(messageInitial);
   const actionListe = useActionListe<Action>(['valider', 'annuler']);

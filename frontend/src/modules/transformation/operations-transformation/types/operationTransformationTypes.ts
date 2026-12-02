@@ -5,6 +5,10 @@ export interface ResultatTransformation {
   produit_id: string;
   produit_nom?: string | null;
   quantite: string;
+  format_id: string | null;
+  quantite_base: string | null;
+  part_cout: string | null;
+  statut_cout: string | null;
 }
 
 /** Opération renvoyée par /operations-transformation (document 04). */
@@ -16,6 +20,7 @@ export interface OperationTransformation {
   paddy_produit_nom?: string | null;
   quantite_paddy: string;
   resultats: ResultatTransformation[];
+  repartition_incomplete: boolean;
   note_ecart: string | null;
   statut: StatutOperation;
   validated_at: string | null;
@@ -33,6 +38,6 @@ export interface DonneesOperationTransformation {
   date_operation?: string;
   paddy_produit_id?: string;
   quantite_paddy?: string;
-  resultats?: { produit_id: string; quantite: string }[];
+  resultats?: { produit_id: string; quantite: string; format_id?: string }[];
   note_ecart?: string | null;
 }

@@ -1,6 +1,6 @@
 import { ModaleEdition } from '../components/ModaleEdition';
 import type { ComponentType } from 'react';
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, type RouteObject } from 'react-router';
+import { createBrowserRouter, Outlet, RouterProvider, type RouteObject } from 'react-router';
 
 import { EspaceTravailLayout } from '../layouts/EspaceTravailLayout';
 import { PublicLayout } from '../layouts/PublicLayout';
@@ -76,15 +76,13 @@ import { ProfilModifierPage } from '../pages/profil/ProfilModifierPage';
 import { ProfilMotDePassePage } from '../pages/profil/ProfilMotDePassePage';
 import { ProfilPage } from '../pages/profil/ProfilPage';
 import { AccesRefusePage } from '../pages/systeme/AccesRefusePage';
-import { AccueilEspacePage } from '../pages/systeme/AccueilEspacePage';
 import { ConditionnementsPage, StocksInitiauxPage } from '../pages/partagees/OperationsStockPages';
 import { AvoirPage, AvoirsPage } from '../pages/commercialisation/AvoirsPages';
 import { DevisFichePage, DevisListePage, DevisNouveauPage } from '../pages/commercialisation/DevisPages';
 import { MediasSitePage, MessagesSitePage, ProduitSitePage, SiteGestionPage } from '../pages/partagees/SiteGestionPages';
+import { RecherchePage } from '../pages/systeme/RecherchePage';
 import { NotificationsPage } from '../pages/systeme/NotificationsPage';
 import { TableauDeBordPage } from '../pages/systeme/TableauDeBordPage';
-import { PageEnPreparationPage } from '../pages/systeme/PageEnPreparationPage';
-import { PageIntrouvablePage } from '../pages/systeme/PageIntrouvablePage';
 import { OperationTransformationPage } from '../pages/transformation/OperationTransformationPage';
 import {
   OperationsTransformationPage,
@@ -97,11 +95,12 @@ import {
   UniteTransformationPage,
   UnitesTransformationPage,
 } from '../pages/transformation/UnitesTransformationPages';
-import { achatsEtDepenses, CHEMIN_TABLEAU_DE_BORD, espacesActivites, menuAdministration, type EntreeMenu } from './menusNavigation';
+import { ADRESSES, cheminModule, groupesMenu, menuParametres, toutesLesEntrees, type EntreeMenu } from './menusNavigation';
+import { AncienneAdresse, RedirectionGroupe } from './RedirectionsNavigation';
 import { RouteAutorisee } from './RouteAutorisee';
 import { RouteConnectee } from './RouteConnectee';
 import { RoutePublique } from './RoutePublique';
-import type { Activite, CodeAction } from '../modules/profil/types/profilTypes';
+import type { CodeAction } from '../modules/profil/types/profilTypes';
 
 /** Pages livrées d'un module : liste (L), création (N), fiche (D) et modification (M), document 05. */
 interface PagesModule {
@@ -115,75 +114,73 @@ interface PagesModule {
   actionEcriture?: CodeAction;
 }
 
-/** Pages propres à un espace, par chemin complet. */
+/** Pages de chaque module, par chemin de module (navigation unique). */
 const PAGES_ESPACES: Record<string, PagesModule> = {
-  '/administration/utilisateurs': {
+  'medias-site': { liste: MediasSitePage },
+  utilisateurs: {
     liste: UtilisateursPage,
     nouveau: UtilisateurNouveauPage,
     fiche: UtilisateurPage,
     modifier: UtilisateurModifierPage,
     actionEcriture: 'administration',
   },
-  '/administration/roles': { liste: RolesPage, nouveau: RoleNouveauPage, fiche: RolePage, modifier: RoleModifierPage, actionEcriture: 'administration' },
-  '/administration/journal-operations': { liste: JournalOperationsPage, fiche: JournalOperationPage },
-  '/commercialisation/avoirs': { liste: AvoirsPage, fiche: AvoirPage },
-  '/commercialisation/devis': { liste: DevisListePage, fiche: DevisFichePage, nouveau: DevisNouveauPage },
-  '/administration/site-web': { liste: SiteGestionPage },
-  '/administration/messages-site': { liste: MessagesSitePage },
-  '/administration/parametres-entreprise': { liste: ParametresEntreprisePage, edition: ParametresEntrepriseModifierPage, actionEcriture: 'administration' },
-  [`/production/${CHEMIN_TABLEAU_DE_BORD}`]: { liste: () => <Navigate to="/?activite=production" replace /> },
-  [`/transformation/${CHEMIN_TABLEAU_DE_BORD}`]: { liste: () => <Navigate to="/?activite=transformation" replace /> },
-  [`/commercialisation/${CHEMIN_TABLEAU_DE_BORD}`]: { liste: () => <Navigate to="/?activite=commercialisation" replace /> },
-  '/commercialisation/commandes-clients': {
+  roles: { liste: RolesPage, nouveau: RoleNouveauPage, fiche: RolePage, modifier: RoleModifierPage, actionEcriture: 'administration' },
+  'journal-operations': { liste: JournalOperationsPage, fiche: JournalOperationPage },
+  avoirs: { liste: AvoirsPage, fiche: AvoirPage },
+  devis: { liste: DevisListePage, fiche: DevisFichePage, nouveau: DevisNouveauPage },
+  'site-web': { liste: SiteGestionPage },
+  'messages-site': { liste: MessagesSitePage },
+  'parametres-entreprise': { liste: ParametresEntreprisePage, edition: ParametresEntrepriseModifierPage, actionEcriture: 'administration' },
+  'commandes-clients': {
     liste: CommandesClientsPage,
     nouveau: CommandeClientNouveauPage,
     fiche: CommandeClientPage,
     modifier: CommandeClientModifierPage,
   },
-  '/transformation/unites-transformation': {
+  'unites-transformation': {
     liste: UnitesTransformationPage,
     nouveau: UniteTransformationNouveauPage,
     fiche: UniteTransformationPage,
     modifier: UniteTransformationModifierPage,
   },
-  '/transformation/operations-transformation': {
+  'operations-transformation': {
     liste: OperationsTransformationPage,
     nouveau: OperationTransformationNouveauPage,
     fiche: OperationTransformationPage,
     modifier: OperationTransformationModifierPage,
   },
-  '/production/sites-production': {
+  'sites-production': {
     liste: SitesProductionPage,
     nouveau: SiteProductionNouveauPage,
     fiche: SiteProductionPage,
     modifier: SiteProductionModifierPage,
   },
-  '/production/campagnes-agricoles': {
+  'campagnes-agricoles': {
     liste: CampagnesAgricolesPage,
     nouveau: CampagneAgricoleNouveauPage,
     fiche: CampagneAgricolePage,
     modifier: CampagneAgricoleModifierPage,
   },
-  '/production/types-operations-agricoles': {
+  'types-operations-agricoles': {
     liste: TypesOperationsAgricolesPage,
     nouveau: TypeOperationAgricoleNouveauPage,
     fiche: TypeOperationAgricolePage,
     modifier: TypeOperationAgricoleModifierPage,
   },
-  '/production/equipes-production': {
+  'equipes-production': {
     liste: EquipesProductionPage,
     nouveau: EquipeProductionNouveauPage,
     fiche: EquipeProductionPage,
     modifier: EquipeProductionModifierPage,
   },
-  '/production/cultures': { liste: CulturesPage, nouveau: CultureNouveauPage, fiche: CulturePage, modifier: CultureModifierPage },
-  '/production/operations-agricoles': {
+  cultures: { liste: CulturesPage, nouveau: CultureNouveauPage, fiche: CulturePage, modifier: CultureModifierPage },
+  'operations-agricoles': {
     liste: OperationsAgricolesPage,
     nouveau: OperationAgricoleNouveauPage,
     fiche: OperationAgricolePage,
     modifier: OperationAgricoleModifierPage,
   },
-  '/production/productions': {
+  productions: {
     liste: ProductionsPage,
     nouveau: ProductionNouveauPage,
     fiche: ProductionPage,
@@ -223,28 +220,18 @@ const PAGES_PARTAGEES: Record<string, PagesModule> = {
 };
 
 /**
- * Routes protégées d'une entrée de menu. Module livré : liste, nouveau et modifier (action saisie exigée),
- * fiche ; les autres sous-chemins mènent à la page introuvable. Module non livré : « en préparation ».
+ * Routes protégées d'une entrée de menu, à son adresse unique : liste, nouveau et modifier (action saisie),
+ * fiche. Les droits sont ceux de l'entrée (activité exigée par l'API et consultation du module).
  */
-function routesEntree(prefixe: string, entree: EntreeMenu, activite?: Activite | 'general'): RouteObject[] {
-  const chemin = `${prefixe}/${entree.chemin}`;
-  const pages = PAGES_ESPACES[chemin] ?? PAGES_PARTAGEES[entree.chemin];
+function routesEntree(entree: EntreeMenu): RouteObject[] {
+  const chemin = ADRESSES[entree.chemin]!;
+  const pages = PAGES_ESPACES[entree.chemin] ?? PAGES_PARTAGEES[entree.chemin];
   const garde = (Page: ComponentType, action?: CodeAction, edition = false) => (
-    <RouteAutorisee activite={activite} module={entree.module} action={action}>
+    <RouteAutorisee activite={entree.activite} module={entree.module} action={action}>
       {edition ? <ModaleEdition base={chemin}><Page /></ModaleEdition> : <Page />}
     </RouteAutorisee>
   );
-  if (!pages) {
-    const element = (
-      <RouteAutorisee activite={activite} module={entree.module}>
-        <PageEnPreparationPage titre={entree.libelle} />
-      </RouteAutorisee>
-    );
-    return [
-      { path: chemin, element },
-      { path: `${chemin}/*`, element },
-    ];
-  }
+  if (!pages) return [];
   const ecriture = pages.actionEcriture ?? 'saisie';
   const routes: RouteObject[] = [{ path: chemin, element: garde(pages.liste) }];
   if (pages.nouveau) routes.push({ path: `${chemin}/nouveau`, element: garde(pages.nouveau, ecriture, true) });
@@ -254,15 +241,22 @@ function routesEntree(prefixe: string, entree: EntreeMenu, activite?: Activite |
   return routes;
 }
 
-const routesEspaces: RouteObject[] = espacesActivites.flatMap((espace) => [
-  { path: `/${espace.code}`, element: <AccueilEspacePage espace={espace.code} /> },
-  ...espace.sections.flatMap((section) => section.entrees.flatMap((entree) => routesEntree(`/${espace.code}`, entree, espace.code))),
-]);
-
-const routesAdministration: RouteObject[] = [
-  { path: '/administration', element: <AccueilEspacePage espace="administration" /> },
-  ...menuAdministration.entrees.flatMap((entree) => routesEntree('/administration', entree)),
+const routesModules: RouteObject[] = [
+  ...groupesMenu.map((groupe) => ({ path: `/${groupe.code}`, element: <RedirectionGroupe groupe={groupe.code} /> })).filter(
+    ({ path }) => !toutesLesEntrees().some((entree) => ADRESSES[entree.chemin] === path),
+  ),
+  { path: '/parametres', element: <RedirectionGroupe groupe="parametres" /> },
+  ...toutesLesEntrees().flatMap((entree) => routesEntree(entree)),
+  {
+    path: `${cheminModule('produits')}/:id/site`,
+    element: (
+      <RouteAutorisee module="produits">
+        <RouteAutorisee module="site_web"><ProduitSitePage /></RouteAutorisee>
+      </RouteAutorisee>
+    ),
+  },
 ];
+void menuParametres;
 
 /** Racine : la session enveloppe toutes les routes (elle a besoin du routeur pour rediriger). */
 function RacineApplication() {
@@ -303,21 +297,13 @@ const routeur = createBrowserRouter([
             children: [
               { path: '/', element: <TableauDeBordPage /> },
               { path: '/403', element: <AccesRefusePage /> },
+              { path: '/recherche', element: <RecherchePage /> },
               { path: '/notifications', element: <NotificationsPage /> },
               { path: '/profil', element: <ProfilPage /> },
               { path: '/profil/modifier', element: <ProfilModifierPage /> },
               { path: '/profil/mot-de-passe', element: <ProfilMotDePassePage /> },
-              ...routesEspaces,
-              ...achatsEtDepenses.entrees.flatMap((entree) => routesEntree('/general', entree, 'general')),
-              ...routesAdministration,
-              { path: '/administration/site-web/medias', element: <RouteAutorisee module="site_web"><MediasSitePage /></RouteAutorisee> },
-              ...espacesActivites.map(({ code }) => ({
-                path: `/${code}/produits/:id/site`,
-                element: <RouteAutorisee activite={code} module="produits">
-                  <RouteAutorisee module="site_web"><ProduitSitePage espace={code} /></RouteAutorisee>
-                </RouteAutorisee>,
-              })),
-              { path: '*', element: <PageIntrouvablePage /> },
+              ...routesModules,
+              { path: '*', element: <AncienneAdresse /> },
             ],
           },
         ],

@@ -15,4 +15,7 @@ export const depenseService = {
   /** Corps : octets du fichier ; Content-Type : son type ; X-Nom-Fichier : son nom (encodé). Remplace l'ancien. */
   joindreJustificatif: (id: string, fichier: File) => clientHttp.envoyerFichier<Depense>(`/depenses/${id}/justificatif`, fichier),
   retirerJustificatif: (id: string) => clientHttp.supprimer<Depense>(`/depenses/${id}/justificatif`),
+  /** Paiement d'une dépense (versements successifs possibles). */
+  ajouterPaiement: (id: string, corps: { cle_idempotence: string; date: string; mode: string; montant: string }) => clientHttp.post<Depense>(`/depenses/${id}/paiements`, corps),
+  annulerPaiement: (id: string, paiementId: string, motif: string) => clientHttp.post<Depense>(`/depenses/${id}/paiements/${paiementId}/annulation`, { motif }),
 };

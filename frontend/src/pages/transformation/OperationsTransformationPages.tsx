@@ -27,8 +27,9 @@ import { operationTransformationService } from '../../modules/transformation/ope
 import type { DonneesOperationTransformation } from '../../modules/transformation/operations-transformation/types/operationTransformationTypes';
 import { useUnitesReference } from '../../modules/transformation/unites-transformation/hooks/useUnitesReference';
 import { formaterDate, formaterQuantite } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/transformation/operations-transformation';
+const BASE = cheminModule('operations-transformation');
 const FILTRES = ['unite_transformation_id', 'statut', 'date_debut', 'date_fin', 'page'] as const;
 
 /** /transformation/operations-transformation : opérations filtrables par unité, période et statut. */
@@ -191,7 +192,7 @@ function useReferencesOperation() {
   const { profil } = useSession();
   return {
     unites: useUnitesReference(profil),
-    produits: useProduitsReference(profil, 'transformation'),
+    produits: useProduitsReference(profil, 'transformation', true),
     stocks: useStocksDisponibles(possedePermission(profil, 'stock')),
     peutValider: possedePermission(profil, 'operations_transformation', 'validation'),
   };

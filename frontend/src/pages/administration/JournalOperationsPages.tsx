@@ -20,8 +20,9 @@ import { LIBELLES_COLLECTIONS, lienDocument } from '../../modules/journal-operat
 import { LIBELLES_MODULES } from '../../modules/roles/types/roleTypes';
 import { useUtilisateursReference } from '../../modules/utilisateurs/hooks/useUtilisateursReference';
 import { finDeJournee } from '../../utils/saisie';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/administration/journal-operations';
+const BASE = cheminModule('journal-operations');
 const FILTRES = ['utilisateur_id', 'action', 'date_debut', 'date_fin', 'page'] as const;
 const OPTIONS_ACTIONS = (Object.keys(LIBELLES_ACTIONS) as ActionJournal[]).map((action) => ({ valeur: action, libelle: LIBELLES_ACTIONS[action] }));
 const dateHeure = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });

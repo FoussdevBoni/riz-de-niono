@@ -7,6 +7,10 @@ import { Link, useParams } from 'react-router';
 
 import { Alerte } from '../../components/Alerte';
 import { BlocRequete } from '../../components/BlocRequete';
+import { ChampFormulaire } from '../../components/ChampFormulaire';
+import { ChampsCampagneSite } from '../../modules/production/campagnes-agricoles/components/ChampsCampagneSite';
+import { decimalSaisi } from '../../utils/saisie';
+import { messageErreur as messageRattachement } from '../../utils/erreurs';
 import { DialogueAction } from '../../components/DialogueAction';
 import { EnTetePage } from '../../components/EnTetePage';
 import { FicheDonnees } from '../../components/FicheDonnees';
@@ -24,8 +28,9 @@ import { useProduitsReference } from '../../modules/produits/hooks/useProduitsRe
 import { useMouvementsOrigine } from '../../modules/stock/hooks/useMouvementsOrigine';
 import { LIBELLES_SENS } from '../../modules/stock/utils/libellesStock';
 import { formaterDate, formaterNombre, formaterQuantite } from '../../utils/formatage';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/production/productions';
+const BASE = cheminModule('productions');
 
 type Action = 'valider' | 'annuler';
 
@@ -43,7 +48,10 @@ export function ProductionPage() {
   const [action, setAction] = useState<Action | null>(actionListe);
   const requete = useRequete((signal) => productionService.consulter(id, signal), [id]);
   const campagnes = useCampagnesReference(profil);
-  const sites = optionsSites(useSitesReference(profil));
+  const sitesAccessibles = useSitesReference(profil);
+  const sites = optionsSites(sitesAccessibles);
+  const [rattachement, setRattachement] = useState<{ campagneId: string; siteId: string } | null>(null);
+  const [surface, setSurface] = useState('');
   const produits = useProduitsReference(profil, 'production');
   const production = requete.donnees;
   const consulteStock = possedePermission(profil, 'stock');
@@ -72,6 +80,10 @@ export function ProductionPage() {
                   Modifier
                 </Link>
               )}
+              {production.statut === 'validee' && peutValider && <button type="button" className="bouton bouton--secondaire" onClick={() => {
+                setRattachement({ campagneId: production.campagne_id ?? '', siteId: production.site_id ?? '' });
+                setSurface(production.superficie_recoltee_ha ?? '');
+              }}>{production.a_completer ? 'Compléter la récolte' : 'Modifier le rattachement'}</button>}
               {brouillon && peutValider && (
                 <button type="button" className="bouton" onClick={() => setAction('valider')}>
                   Valider
@@ -86,6 +98,21 @@ export function ProductionPage() {
           )
         }
       />
+      {rattachement && <DialogueAction titre="Rattacher la récolte" libelleConfirmer="Enregistrer"
+        onFermer={() => setRattachement(null)} onConfirmer={async () => {
+          try {
+            await productionService.rattacher(id, {
+              campagne_id: rattachement.campagneId, site_id: rattachement.siteId, superficie_recoltee_ha: decimalSaisi(surface) ?? null,
+            });
+          } catch (cause) { throw new Error(messageRattachement(cause)); }
+          setMessage('Récolte complétée.');
+          setRattachement(null);
+          requete.recharger();
+        }}>
+        <ChampsCampagneSite campagnes={campagnes} sites={sitesAccessibles} {...rattachement} onChange={setRattachement} />
+        <ChampFormulaire libelle="Superficie récoltée (ha)" inputMode="decimal" value={surface} onChange={(event) => setSurface(event.target.value)} />
+      </DialogueAction>}
+      {production?.a_completer && <Alerte ton="information">La campagne, le site ou la superficie restent à renseigner.</Alerte>}
       {message && <Alerte ton="succes">{message}</Alerte>}
       {brouillon && campagne && campagne.statut !== 'ouverte' && (
         <Alerte ton="attention">
@@ -100,8 +127,8 @@ export function ProductionPage() {
                 ['Statut', <PastilleStatut key="statut" {...STATUTS_PRODUCTION[fiche.statut]} />],
                 [
                   'Campagne',
-                  possedePermission(profil, 'campagnes_agricoles') ? (
-                    <Link key="campagne" to={`/production/campagnes-agricoles/${fiche.campagne_id}`}>
+                  fiche.campagne_id && possedePermission(profil, 'campagnes_agricoles') ? (
+                    <Link key="campagne" to={`${cheminModule('campagnes-agricoles')}/${fiche.campagne_id}`}>
                       {libelleReference(optionsCampagnes(campagnes), fiche.campagne_id, 'Nom de la campagne indisponible')}
                     </Link>
                   ) : (
@@ -112,7 +139,7 @@ export function ProductionPage() {
                 ['Produit', produits.find((produit) => produit._id === fiche.produit_id)?.nom ?? fiche.produit_nom ?? 'Produit hors catalogue'],
                 ['Date de récolte', formaterDate(fiche.date_recolte)],
                 ['Quantité', formaterQuantite(fiche.quantite, unite)],
-                ['Superficie récoltée', `${formaterNombre(fiche.superficie_recoltee_ha)} ha`],
+                ['Superficie récoltée', fiche.superficie_recoltee_ha ? `${formaterNombre(fiche.superficie_recoltee_ha)} ha` : 'À renseigner'],
                 ['Validée le', fiche.validated_at ? formaterDate(fiche.validated_at) : null],
                 ['Annulée le', fiche.annulee_at ? formaterDate(fiche.annulee_at) : null],
                 ['Motif d’annulation', fiche.motif_annulation],
@@ -136,9 +163,9 @@ export function ProductionPage() {
                     </thead>
                     <tbody>
                       {mouvements.map((mouvement) => (
-                        <TableRow key={mouvement._id} actions={<ActionsFiche to={`/production/mouvements-stock/${mouvement._id}`} />}>
+                        <TableRow key={mouvement._id} actions={<ActionsFiche to={`${cheminModule('mouvements-stock')}/${mouvement._id}`} />}>
                           <th scope="row">
-                            <Link to={`/production/mouvements-stock/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
+                            <Link to={`${cheminModule('mouvements-stock')}/${mouvement._id}`}>{formaterDate(mouvement.date_mouvement)}</Link>
                           </th>
                           <td className={mouvement.sens}>{LIBELLES_SENS[mouvement.sens]}</td>
                           <td className="nombre">{formaterQuantite(mouvement.quantite, unite)}</td>

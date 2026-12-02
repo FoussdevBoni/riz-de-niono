@@ -49,6 +49,8 @@ export const configuration = {
   /** Levée volontaire et ponctuelle du garde-fou (« oui »), pour une opération décidée explicitement. */
   autoriserBaseProtegee: process.env.AUTORISER_BASE_PROTEGEE === 'oui',
   prefixeApi: '/api/v1',
+  /** Clé partagée avec le serveur du site public : il transmet l'adresse du visiteur pour la limite d'envois. */
+  siteCleServeur: process.env.SITE_CLE_SERVEUR || null,
   /**
    * Cookie de session (docs/v2/13-lot-0-fondations.md). SameSite=Lax quand le frontend et l'API
    * partagent le même site (gestion.domaine / api.domaine) ; None (avec Secure) tant que les domaines

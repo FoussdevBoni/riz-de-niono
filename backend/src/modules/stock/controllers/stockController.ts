@@ -42,6 +42,7 @@ export const stockController = {
       produit_id: lireFiltreObjectId(query, 'produit_id'),
       format_id: lireFiltreObjectId(query, 'format_id'),
       avec_quantite: lireFiltreBooleen(query, 'avec_quantite'),
+      sous_seuil: lireFiltreBooleen(query, 'sous_seuil'),
     };
     reponse.json(await avecNomsProduits(await stockService.listerStocks(filtres, lireParametresPagination(query))));
   },

@@ -15,6 +15,7 @@ export interface LigneVente {
   ligne_id: string;
   produit_id: string;
   produit_nom?: string | null;
+  format_id?: string | null;
   quantite: string;
   prix_unitaire: string;
   montant: string;
@@ -26,6 +27,8 @@ export interface Vente extends SituationVente {
   _id: string;
   client_id: string;
   commande_id: string | null;
+  livraison_id?: string | null;
+  reference?: string | null;
   activite: ActiviteVente;
   date_vente: string;
   lignes: LigneVente[];
@@ -43,8 +46,10 @@ export interface Vente extends SituationVente {
 export interface LigneVenteSaisie {
   produit_id: string;
   produit_nom?: string | null;
+  format_id?: string;
   quantite: string;
   prix_unitaire?: string;
+  mise_en_sacs?: Record<string, never>;
 }
 
 export interface DonneesVente {

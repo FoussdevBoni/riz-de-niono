@@ -153,6 +153,8 @@ after(async () => {
   await base.collection('productions').deleteMany({ campagne_id: { $in: campagnes } });
   await base.collection('mouvements_stock').deleteMany({ produit_id: { $in: produits } });
   await base.collection('stocks').deleteMany({ produit_id: { $in: produits } });
+  await base.collection('formats_produits').deleteMany({ produit_id: { $in: produits } });
+  await base.collection('stocks_initiaux').deleteMany({ 'lignes.produit_id': { $in: produits } });
   for (const collection of ['categories_produits', 'produits', 'sites_production', 'campagnes_agricoles', 'unites_transformation']) {
     documents.push(...(await idsDe(collection, { code: motif })));
     await base.collection(collection).deleteMany({ code: motif });
@@ -362,4 +364,29 @@ describe('Contrôles de saisie et périmètre', () => {
     attendu(await appel('POST', `/operations-transformation/${ref.operationPrincipale}/annulation`, jetonProduction, { motif: 'X' }), 403, 'acces_refuse');
     attendu(await appel('POST', '/unites-transformation', jetonProduction, { code: `${prefixe}-X`, nom: 'X' }), 403, 'acces_refuse');
   });
+});
+
+
+it('V2 transforme un paddy valorisé en plusieurs formats et conserve le coût réparti', async () => {
+  const unite = attendu(await appel('POST', '/unites-transformation', jetonAdmin, { code: `${prefixe}-COUT`, nom: 'Atelier coûts' }), 201).corps;
+  const paddy = attendu(await appel('POST', '/produits', jetonAdmin, {
+    code: `${prefixe}-PADDY-V2`, nom: 'Paddy valorisé', categorie_id: ref.categorie,
+    unite_stock: 'kg', activites: ['transformation'], stockable: true,
+  }), 201).corps;
+  attendu(await appel('POST', '/stock/initial', jetonAdmin, {
+    lignes: [{ produit_id: paddy._id, quantite: '100', cout_unitaire: '20' }],
+  }), 201);
+  attendu(await appel('PATCH', `/produits/${ref.riz}`, jetonAdmin, { mode_valorisation_coproduit: 'valeur_reference', valeur_reference: '100' }), 200);
+  attendu(await appel('PATCH', `/produits/${ref.son}`, jetonAdmin, { mode_valorisation_coproduit: 'sans_valeur' }), 200);
+  const sac = attendu(await appel('POST', `/produits/${ref.riz}/formats`, jetonAdmin, { libelle: 'Sac de 25 kg', contenance: '25' }), 201).corps;
+  const operation = attendu(await appel('POST', '/operations-transformation', jetonTransfo, {
+    unite_transformation_id: unite._id, date_operation: '2026-07-10', paddy_produit_id: paddy._id, quantite_paddy: '100',
+    resultats: [{ produit_id: ref.riz, format_id: sac._id, quantite: '2' }, { produit_id: ref.son, quantite: '30' }],
+  }), 201).corps;
+  const validee = attendu(await appel('POST', `/operations-transformation/${operation._id}/validation`, jetonTransfo), 200).corps;
+  assert.equal(validee.repartition_incomplete, false);
+  assert.equal(validee.resultats[0].format_id, sac._id);
+  assert.equal(validee.resultats[0].quantite_base, '50');
+  assert.equal(Number(validee.resultats[0].part_cout), 2000);
+  assert.equal(Number(validee.resultats[1].part_cout), 0);
 });

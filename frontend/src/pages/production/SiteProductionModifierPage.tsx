@@ -8,8 +8,9 @@ import { useSession } from '../../modules/authentification/hooks/useSession';
 import { SiteProductionFormulaire } from '../../modules/production/sites-production/components/SiteProductionFormulaire';
 import { siteProductionService } from '../../modules/production/sites-production/services/siteProductionService';
 import { useUtilisateursReference } from '../../modules/utilisateurs/hooks/useUtilisateursReference';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/production/sites-production';
+const BASE = cheminModule('sites-production');
 
 /** /production/sites-production/:id/modifier : modification des informations d'un site. */
 export function SiteProductionModifierPage() {

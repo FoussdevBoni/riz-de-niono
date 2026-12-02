@@ -6,8 +6,9 @@ import { ReferentielListe } from '../../components/referentiel/ReferentielListe'
 import { useSession } from '../../modules/authentification/hooks/useSession';
 import { possedePermission } from '../../modules/authentification/utils/permissions';
 import { typeOperationAgricoleService } from '../../modules/production/types-operations-agricoles/services/typeOperationAgricoleService';
+import { cheminModule } from '../../navigation/menusNavigation';
 
-const BASE = '/production/types-operations-agricoles';
+const BASE = cheminModule('types-operations-agricoles');
 
 /** /production/types-operations-agricoles : référentiel des travaux (labour, repiquage, épandage…). */
 export function TypesOperationsAgricolesPage() {

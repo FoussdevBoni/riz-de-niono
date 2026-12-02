@@ -9,6 +9,7 @@ import { useSession } from '../../modules/authentification/hooks/useSession';
 import { useCategoriesReference } from '../../modules/categories-produits/hooks/useCategoriesReference';
 import { ProduitFormulaire } from '../../modules/produits/components/ProduitFormulaire';
 import { produitService } from '../../modules/produits/services/produitService';
+import { cheminModule } from '../../navigation/menusNavigation';
 
 /** /:activite/produits/nouveau : l'usage de l'espace ouvert est proposé par défaut. */
 export function ProduitNouveauPage() {
@@ -16,7 +17,7 @@ export function ProduitNouveauPage() {
   const activite = useActiviteCourante();
   const navigate = useNavigationEdition();
   const categories = useCategoriesReference(profil);
-  const base = `/${activite}/produits`;
+  const base = `${cheminModule('produits')}`;
   return (
     <section className="page-etroite">
       <EnTetePage titre="Nouveau produit" />
@@ -42,7 +43,7 @@ export function ProduitModifierPage() {
   const navigate = useNavigationEdition();
   const categories = useCategoriesReference(profil);
   const requete = useRequete((signal) => produitService.consulter(id, signal), [id]);
-  const base = `/${activite}/produits`;
+  const base = `${cheminModule('produits')}`;
   return (
     <section className="page-etroite">
       <EnTetePage titre="Modifier le produit" sousTitre={requete.donnees ? `${requete.donnees.nom} (${requete.donnees.code})` : undefined} />
