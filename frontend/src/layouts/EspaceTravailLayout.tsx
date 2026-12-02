@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   Banknote,
+  Bell,
   Boxes,
   CalendarDays,
   ChevronDown,
@@ -261,6 +262,7 @@ export function EspaceTravailLayout() {
           <strong>{profil?.nom}</strong>
           <small>{profil?.email}</small>
         </div>
+        <Link to="/notifications" className="menu__lien"><Bell size={17} aria-hidden="true" /> Notifications</Link>
         <Link to="/profil" className="menu__lien"><UserRound size={17} aria-hidden="true" /> Mon profil</Link>
         {administration.length > 0 && (
           <Link to="/administration" className="menu__lien"><ShieldCheck size={17} aria-hidden="true" /> Administration</Link>

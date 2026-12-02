@@ -77,6 +77,9 @@ import { ProfilMotDePassePage } from '../pages/profil/ProfilMotDePassePage';
 import { ProfilPage } from '../pages/profil/ProfilPage';
 import { AccesRefusePage } from '../pages/systeme/AccesRefusePage';
 import { AccueilEspacePage } from '../pages/systeme/AccueilEspacePage';
+import { DevisFichePage, DevisListePage, DevisNouveauPage } from '../pages/commercialisation/DevisPages';
+import { MediasSitePage, MessagesSitePage, ProduitSitePage, SiteGestionPage } from '../pages/partagees/SiteGestionPages';
+import { NotificationsPage } from '../pages/systeme/NotificationsPage';
 import { TableauDeBordPage } from '../pages/systeme/TableauDeBordPage';
 import { PageEnPreparationPage } from '../pages/systeme/PageEnPreparationPage';
 import { PageIntrouvablePage } from '../pages/systeme/PageIntrouvablePage';
@@ -121,6 +124,9 @@ const PAGES_ESPACES: Record<string, PagesModule> = {
   },
   '/administration/roles': { liste: RolesPage, nouveau: RoleNouveauPage, fiche: RolePage, modifier: RoleModifierPage, actionEcriture: 'administration' },
   '/administration/journal-operations': { liste: JournalOperationsPage, fiche: JournalOperationPage },
+  '/commercialisation/devis': { liste: DevisListePage, fiche: DevisFichePage, nouveau: DevisNouveauPage },
+  '/administration/site-web': { liste: SiteGestionPage },
+  '/administration/messages-site': { liste: MessagesSitePage },
   '/administration/parametres-entreprise': { liste: ParametresEntreprisePage, edition: ParametresEntrepriseModifierPage, actionEcriture: 'administration' },
   [`/production/${CHEMIN_TABLEAU_DE_BORD}`]: { liste: () => <Navigate to="/?activite=production" replace /> },
   [`/transformation/${CHEMIN_TABLEAU_DE_BORD}`]: { liste: () => <Navigate to="/?activite=transformation" replace /> },
@@ -292,12 +298,20 @@ const routeur = createBrowserRouter([
             children: [
               { path: '/', element: <TableauDeBordPage /> },
               { path: '/403', element: <AccesRefusePage /> },
+              { path: '/notifications', element: <NotificationsPage /> },
               { path: '/profil', element: <ProfilPage /> },
               { path: '/profil/modifier', element: <ProfilModifierPage /> },
               { path: '/profil/mot-de-passe', element: <ProfilMotDePassePage /> },
               ...routesEspaces,
               ...achatsEtDepenses.entrees.flatMap((entree) => routesEntree('/general', entree, 'general')),
               ...routesAdministration,
+              { path: '/administration/site-web/medias', element: <RouteAutorisee module="site_web"><MediasSitePage /></RouteAutorisee> },
+              ...espacesActivites.map(({ code }) => ({
+                path: `/${code}/produits/:id/site`,
+                element: <RouteAutorisee activite={code} module="produits">
+                  <RouteAutorisee module="site_web"><ProduitSitePage espace={code} /></RouteAutorisee>
+                </RouteAutorisee>,
+              })),
               { path: '*', element: <PageIntrouvablePage /> },
             ],
           },

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 /**
  * Tests d'intégration des modules Fournisseurs, Achats et Règlements fournisseurs sur la base Atlas
  * de tests : parcours fournisseur → achat d'intrants → réception → stock → règlement partiel →
@@ -446,6 +447,62 @@ it('V2 retourne des articles reçus et enregistre une seule fois le remboursemen
   assert.equal(retourne.montant_regle, '5000');
   assert.equal(attendu(await appel('POST', chemin, jetonAdmin, demande), 200).corps.retours.length, 1);
   assert.equal(await solde(ref.engrais), avant - 2);
+});
+
+it('V2 site sépare le brouillon du contenu publié et ne divulgue pas les données internes', async () => {
+  const slug = `${prefixe.toLowerCase()}-nouvelle`;
+  const cheminGestion = `/site-gestion/actualites/${slug}`;
+  try {
+    const brouillon = attendu(await appel('PATCH', cheminGestion, jetonAdmin, {
+      revision: 0, contenu: { titre: 'Actualité de test', sections: [{ titre: 'Publication', texte: 'Texte de test' }] },
+    }), 200).corps;
+    attendu(await appel('GET', `/site/actualites/${slug}`), 404);
+    attendu(await appel('POST', `${cheminGestion}/publication`, jetonAdmin, { revision: 0 }), 409);
+    const publication = attendu(await appel('POST', `${cheminGestion}/publication`, jetonAdmin, { revision: brouillon.revision }), 200).corps;
+    await appel('PATCH', cheminGestion, jetonAdmin, {
+      revision: publication.revision, contenu: { titre: 'Brouillon non visible', sections: [] },
+    }).then((reponse) => attendu(reponse, 200));
+    const actualite = attendu(await appel('GET', `/site/actualites/${slug}`), 200).corps;
+    assert.equal(actualite.titre, 'Actualité de test');
+    assert.equal(actualite.revision, undefined);
+
+    attendu(await appel('GET', `/site/produits/${slug}`), 404);
+    attendu(await appel('PATCH', `/site-gestion/produits/${ref.engrais}`, jetonAdmin, {
+      slug, publie: true, affichage_prix: 'masque', nom_public: 'Produit public de test',
+    }), 200);
+    const produit = attendu(await appel('GET', `/site/produits/${slug}`), 200).corps;
+    assert.equal(produit.nom, 'Produit public de test');
+    assert.equal(produit.prix, null);
+    assert.equal(produit.code, undefined);
+    assert.equal(produit.stockable, undefined);
+    assert.equal(produit.prix_vente, undefined);
+    assert.ok(attendu(await appel('GET', '/site/produits?q=Produit%20public%20de%20test'), 200).corps.items.some((item: { slug: string }) => item.slug === slug));
+    const debut = Date.now() - 3000;
+    const soumettre = async (type: string, cle: string, corps: object) => {
+      const reponse = await fetch(`${urlApi}/site/${type}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': cle },
+        body: JSON.stringify({ nom: prefixe, email: 'personne@example.test', commence_at: debut, ...corps }),
+      });
+      return { statut: reponse.status, corps: await reponse.json() };
+    };
+    const cleDevis = randomUUID();
+    const devis = { lignes: [{ produit_id: ref.engrais, quantite: '2' }] };
+    const confirmation = attendu(await soumettre('devis', cleDevis, devis), 201).corps;
+    assert.deepEqual(Object.keys(confirmation), ['reference']);
+    assert.equal(attendu(await soumettre('devis', cleDevis, devis), 201).corps.reference, confirmation.reference);
+    assert.equal(attendu(await appel('GET', '/devis?origine=site', jetonAdmin), 200).corps.items
+      .filter((element: { reference: string }) => element.reference === confirmation.reference).length, 1);
+    const cleMessage = randomUUID();
+    const message = { sujet: 'Information', message: 'Demande de test.' };
+    const recu = attendu(await soumettre('contact', cleMessage, message), 201).corps;
+    assert.equal(attendu(await soumettre('contact', cleMessage, message), 201).corps.reference, recu.reference);
+    attendu(await soumettre('contact', randomUUID(), { ...message, site_web: 'piège' }), 422);
+    attendu(await appel('GET', '/site-gestion/messages'), 401);
+  } finally {
+    await mongoose.connection.db?.collection('site_actualites').deleteOne({ slug });
+    await mongoose.connection.db?.collection('devis').deleteMany({ 'demandeur.nom': prefixe, origine: 'site' });
+    await mongoose.connection.db?.collection('messages_site').deleteMany({ nom: prefixe });
+  }
 });
 
 describe('Contrôles de saisie et périmètre', () => {

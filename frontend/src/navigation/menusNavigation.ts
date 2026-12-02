@@ -151,6 +151,7 @@ export const espacesActivites: EspaceActivite[] = [
       {
         titre: 'Ventes',
         entrees: [
+          { libelle: 'Devis', chemin: 'devis', module: 'devis' },
           { libelle: 'Commandes clients', chemin: 'commandes-clients', module: 'commandes_clients' },
           ventes,
           { libelle: 'Encaissements', chemin: 'encaissements', module: 'encaissements' },
@@ -171,6 +172,8 @@ export const menuAdministration: SectionMenu = {
   entrees: [
     { libelle: 'Utilisateurs', chemin: 'utilisateurs', module: 'utilisateurs' },
     { libelle: 'Rôles et permissions', chemin: 'roles', module: 'roles' },
+    { libelle: 'Site web', chemin: 'site-web', module: 'site_web' },
+    { libelle: 'Messages du site', chemin: 'messages-site', module: 'messages_site' },
     { libelle: 'Journal des opérations', chemin: 'journal-operations', module: 'journal_operations' },
     { libelle: "Paramètres de l'entreprise", chemin: 'parametres-entreprise', module: 'parametres_entreprise' },
   ],

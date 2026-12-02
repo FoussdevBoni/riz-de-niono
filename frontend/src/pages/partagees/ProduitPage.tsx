@@ -38,9 +38,10 @@ export function ProduitPage() {
         titre={produit?.nom ?? 'Produit'}
         sousTitre={produit?.code}
         actions={
-          produit &&
-          peutSaisir && (
+          produit && (
             <>
+              {possedePermission(profil, 'site_web') && <Link to={`${base}/${id}/site`} className="bouton bouton--secondaire">Sur le site</Link>}
+              {peutSaisir && <>
               <Link to={`${base}/${id}/modifier`} className="bouton bouton--secondaire">
                 Modifier
               </Link>
@@ -53,6 +54,7 @@ export function ProduitPage() {
                   requete.recharger();
                 }}
               />
+              </>}
             </>
           )
         }

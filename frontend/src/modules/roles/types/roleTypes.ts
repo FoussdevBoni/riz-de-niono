@@ -85,6 +85,18 @@ export const GROUPES_MODULES: { titre: string; modules: { code: string; libelle:
       { code: 'retours_clients', libelle: 'Retours clients' },
     ],
   },
+  {
+    titre: 'Fonctions V2',
+    modules: [
+      { code: 'devis', libelle: 'Devis' },
+      { code: 'conditionnements', libelle: 'Conditionnements' },
+      { code: 'avoirs', libelle: 'Avoirs' },
+      { code: 'retours_fournisseurs', libelle: 'Retours fournisseurs' },
+      { code: 'site_web', libelle: 'Contenus du site' },
+      { code: 'messages_site', libelle: 'Messages du site' },
+      { code: 'rapports', libelle: 'Rapports' },
+    ],
+  },
 ];
 
 export const LIBELLES_MODULES: Record<string, string> = Object.fromEntries(
