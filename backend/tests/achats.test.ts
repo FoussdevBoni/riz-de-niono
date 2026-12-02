@@ -378,6 +378,29 @@ it('V2 réceptionne par lots et ne rejoue pas les entrées de stock', async () =
   assert.deepEqual(mouvements.map((m: { quantite: string }) => Number(m.quantite)).sort(), [2, 3]);
 });
 
+it('V2 suit les dates prévues de réception et de paiement, modifiables après validation', async () => {
+  const fournisseur = attendu(await appel('POST', '/fournisseurs', jetonAdmin, { nom: `${prefixe} Dates prévues` }), 201).corps;
+  const achat = attendu(await creerAchat({
+    fournisseur_id: fournisseur._id, lignes: [ligneEngrais('2')], site_id: ref.siteA, campagne_id: ref.campagne,
+    date_reception_prevue: '2026-01-05', date_paiement_prevue: '2026-01-10',
+  }), 201).corps;
+  assert.equal(achat.date_reception_prevue.slice(0, 10), '2026-01-05');
+  attendu(await appel('POST', `/achats/${achat._id}/validation`, jetonAdmin), 200);
+  const suivi = async (valeur: string) =>
+    attendu(await appel('GET', `/achats?suivi=${valeur}&fournisseur_id=${fournisseur._id}`, jetonAdmin), 200).corps.items.map((a: { _id: string }) => a._id);
+  assert.deepEqual(await suivi('reception_en_retard'), [achat._id]);
+  assert.deepEqual(await suivi('paiement_en_retard'), [achat._id]);
+  // Planning modifiable après validation ; les autres champs restent figés.
+  const reporte = attendu(await appel('PATCH', `/achats/${achat._id}`, jetonAdmin, { date_reception_prevue: '2099-01-01', date_paiement_prevue: null }), 200).corps;
+  assert.equal(reporte.date_paiement_prevue, null);
+  assert.deepEqual(await suivi('reception_en_retard'), []);
+  assert.deepEqual(await suivi('a_recevoir'), [achat._id]);
+  assert.deepEqual(await suivi('paiement_en_retard'), []);
+  assert.deepEqual(await suivi('a_payer'), [achat._id]);
+  attendu(await appel('PATCH', `/achats/${achat._id}`, jetonAdmin, { date_reception_prevue: '2099-01-02', date_achat: '2026-01-01' }), 409, 'operation_non_modifiable');
+  attendu(await appel('GET', '/achats?suivi=inconnu', jetonAdmin), 422);
+});
+
 it('V2 réceptionne dans le format acheté et valorise la quantité reçue', async () => {
   const fournisseur = attendu(await appel('POST', '/fournisseurs', jetonAdmin, { nom: `${prefixe} Formats` }), 201).corps;
   const format = attendu(await appel('POST', `/produits/${ref.engrais}/formats`, jetonAdmin, {

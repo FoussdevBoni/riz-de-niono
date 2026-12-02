@@ -43,6 +43,8 @@ export interface Achat {
   site_id: string | null;
   campagne_id: string | null;
   unite_transformation_id: string | null;
+  date_reception_prevue?: string | null;
+  date_paiement_prevue?: string | null;
   lignes: LigneAchat[];
   montant_total: string;
   montant_regle: string;
@@ -84,5 +86,7 @@ export interface DonneesAchat {
   site_id?: string | null;
   campagne_id?: string | null;
   unite_transformation_id?: string | null;
+  date_reception_prevue?: string | null;
+  date_paiement_prevue?: string | null;
   lignes?: LigneAchatSaisie[];
 }

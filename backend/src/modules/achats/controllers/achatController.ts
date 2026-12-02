@@ -27,6 +27,7 @@ import {
   achatService,
   STATUTS_OPERATION,
   STATUTS_RECEPTION,
+  SUIVIS_ACHAT,
   type DonneesAchat,
   type EnregistrementAchat,
   type LigneAchatSaisie,
@@ -90,6 +91,8 @@ function lireDonnees(corps: unknown): DonneesAchat {
     site_id: lireEffacable(donnees, 'site_id', lireObjectId),
     campagne_id: lireEffacable(donnees, 'campagne_id', lireObjectId),
     unite_transformation_id: lireEffacable(donnees, 'unite_transformation_id', lireObjectId),
+    date_reception_prevue: lireEffacable(donnees, 'date_reception_prevue', lireDate),
+    date_paiement_prevue: lireEffacable(donnees, 'date_paiement_prevue', lireDate),
     lignes: lireLignes(donnees),
   };
 }
@@ -104,6 +107,7 @@ export const achatController = {
       fournisseur_id: lireFiltreObjectId(query, 'fournisseur_id'),
       statut: lireFiltreValeur(query, 'statut', STATUTS_OPERATION),
       statut_reception: lireFiltreValeur(query, 'statut_reception', STATUTS_RECEPTION),
+      suivi: lireFiltreValeur(query, 'suivi', SUIVIS_ACHAT),
     };
     reponse.json(await avecNomsProduits(await achatService.lister(lireSession(reponse), filtres, pagination)));
   },

@@ -20,8 +20,12 @@ export interface LigneCommande {
 /** Commande renvoyée par /commandes-clients (document 04) ; vente_id est renseigné après livraison. */
 export interface CommandeClient {
   _id: string;
+  reference?: string | null;
   client_id: string;
   date_commande: string;
+  date_livraison_prevue?: string | null;
+  lieu_livraison?: string | null;
+  note?: string | null;
   lignes: LigneCommande[];
   montant_total: string;
   statut: StatutCommande;
@@ -45,5 +49,8 @@ export interface FicheCommandeClient extends CommandeClient {
 export interface DonneesCommandeClient {
   client_id?: string;
   date_commande?: string;
+  date_livraison_prevue?: string | null;
+  lieu_livraison?: string | null;
+  note?: string | null;
   lignes?: LigneVenteSaisie[];
 }

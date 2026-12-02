@@ -38,18 +38,32 @@ export function CommandeClientFormulaire({
   const [date, setDate] = useChampBrouillon('date', dateVersSaisie(commande?.date_commande) || new Date().toISOString().slice(0, 10));
   const [lignes, setLignes] = useChampBrouillon<LigneSaisieVente[]>('lignes', () =>
     commande
-      ? commande.lignes.map((ligne) => nouvelleLigneVente({ produitId: ligne.produit_id, quantite: decimalVersSaisie(ligne.quantite), prix: decimalVersSaisie(ligne.prix_unitaire) }))
+      ? commande.lignes.map((ligne) =>
+          nouvelleLigneVente({ produitId: ligne.produit_id, formatId: ligne.format_id ?? '', quantite: decimalVersSaisie(ligne.quantite), prix: decimalVersSaisie(ligne.prix_unitaire) }),
+        )
       : [nouvelleLigneVente()],
   );
+  const [livraisonPrevue, setLivraisonPrevue] = useChampBrouillon('livraisonPrevue', dateVersSaisie(commande?.date_livraison_prevue ?? undefined));
+  const [lieu, setLieu] = useChampBrouillon('lieu', commande?.lieu_livraison ?? '');
+  const [note, setNote] = useChampBrouillon('note', commande?.note ?? '');
   const { envoi, executer, erreurChamp, erreurGenerale } = useEnvoiFormulaire();
   const options = clients.filter((client) => client.actif || client._id === clientId).map((client) => ({ valeur: client._id, libelle: client.nom }));
 
   function soumettre(evenement: FormEvent) {
     evenement.preventDefault();
-    void executer(() => onEnregistrer({ client_id: clientId, date_commande: date, lignes: lignesPourApi(lignes) }));
+    void executer(() =>
+      onEnregistrer({
+        client_id: clientId,
+        date_commande: date,
+        date_livraison_prevue: livraisonPrevue || null,
+        lieu_livraison: lieu.trim() || null,
+        note: note.trim() || null,
+        lignes: lignesPourApi(lignes),
+      }),
+    );
   }
 
-  const champs = ['client_id', 'date_commande', 'lignes', ...lignes.flatMap((_, i) => ['produit_id', 'quantite', 'prix_unitaire'].map((nom) => `lignes[${i}].${nom}`))];
+  const champs = ['client_id', 'date_commande', 'date_livraison_prevue', 'lieu_livraison', 'note', 'lignes', ...lignes.flatMap((_, i) => ['produit_id', 'format_id', 'quantite', 'prix_unitaire'].map((nom) => `lignes[${i}].${nom}`))];
   const generale = erreurGenerale(champs);
   const complet = Boolean(clientId && date && lignes.length > 0 && lignes.every((ligne) => ligne.produitId && ligne.quantite.trim()));
   return (
@@ -67,7 +81,21 @@ export function CommandeClientFormulaire({
         />
         <ChampFormulaire libelle="Date de la commande" type="date" required value={date} onChange={(evenement) => setDate(evenement.target.value)} erreur={erreurChamp('date_commande')} />
       </div>
+      <div className="grille-champs">
+        <ChampFormulaire
+          libelle="Livraison prévue le"
+          type="date"
+          min={date || undefined}
+          value={livraisonPrevue}
+          onChange={(evenement) => setLivraisonPrevue(evenement.target.value)}
+          erreur={erreurChamp('date_livraison_prevue')}
+          aide="Facultatif. La commande est signalée à l’accueil le jour prévu et en cas de retard."
+        />
+        <ChampFormulaire libelle="Lieu de livraison" maxLength={200} value={lieu} onChange={(evenement) => setLieu(evenement.target.value)} erreur={erreurChamp('lieu_livraison')} />
+      </div>
       <LignesVenteSaisie lignes={lignes} onChange={setLignes} produits={produits} stocks={stocks} erreurChamp={erreurChamp} />
+      <ChampFormulaire libelle="Note" maxLength={1000} value={note} onChange={(evenement) => setNote(evenement.target.value)} erreur={erreurChamp('note')} />
+      <p className="texte-doux">Le stock libre est réservé dès l’enregistrement ; ce qui manque pourra être réservé plus tard depuis la commande.</p>
       <div className="formulaire__actions">
         <Link to={retour} className="bouton bouton--secondaire">
           Annuler

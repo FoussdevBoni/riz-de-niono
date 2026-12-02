@@ -439,7 +439,7 @@ export const stockService = {
     if (filtres.format_id) filtre.format_id = new Types.ObjectId(filtres.format_id);
     if (filtres.avec_quantite) filtre.quantite_presente = { $gt: versDecimal(ZERO) };
     const [stocks, total] = await Promise.all([
-      StockModel.find(filtre).sort({ updated_at: -1 }).skip(pagination.saut).limit(pagination.taille_page).lean<DocumentStock[]>(),
+      StockModel.find(filtre).sort({ produit_id: 1, _id: 1 }).skip(pagination.saut).limit(pagination.taille_page).lean<DocumentStock[]>(),
       StockModel.countDocuments(filtre),
     ]);
     return construirePage(await enrichirStocks(stocks), total, pagination);

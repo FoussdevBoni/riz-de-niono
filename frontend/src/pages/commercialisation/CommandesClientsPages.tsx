@@ -93,7 +93,7 @@ export function CommandesClientsPage() {
                           <th scope="col">Client</th>
                           <th scope="col" className="nombre">Montant</th>
                           <th scope="col">Statut</th>
-                          <th scope="col">Vente</th>
+                          <th scope="col">Livraison prévue</th>
                           <th scope="col" className="colonne-actions">Actions</th>
                         </tr>
                       </thead>
@@ -111,14 +111,15 @@ export function CommandesClientsPage() {
                             }
                           >
                             <th scope="row">
-                              <Link to={`${BASE}/${commande._id}`}>{formaterDate(commande.date_commande)}</Link>
+                              <Link to={`${BASE}/${commande._id}`}>{commande.reference ?? formaterDate(commande.date_commande)}</Link>
+                              {commande.reference && <span className="campagne-code">{formaterDate(commande.date_commande)}</span>}
                             </th>
                             <td>{libelleReference(clients, commande.client_id, 'Nom du client indisponible')}</td>
                             <td className="nombre">{formaterMontant(commande.montant_total)}</td>
                             <td>
                               <PastilleStatut {...STATUTS_COMMANDE[commande.statut]} />
                             </td>
-                            <td>{commande.vente_id ? <Link to={`${cheminModule('ventes')}/${commande.vente_id}`}>Voir la vente</Link> : '—'}</td>
+                            <td>{commande.date_livraison_prevue ? formaterDate(commande.date_livraison_prevue) : '—'}</td>
                           </TableRow>
                         ))}
                       </tbody>

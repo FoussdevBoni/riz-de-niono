@@ -42,6 +42,9 @@ export interface AchatPublic {
   site_id: string | null;
   campagne_id: string | null;
   unite_transformation_id: string | null;
+  /** Dates prévues (planning) : alertes de réception et de paiement en retard. */
+  date_reception_prevue: Date | null;
+  date_paiement_prevue: Date | null;
   lignes: { ligne_id: string; libelle: string; produit_id: string | null; format_id: string | null; quantite: string; quantite_recue: string; quantite_retournee: string; prix_unitaire: string; montant: string }[];
   montant_total: string;
   /** Somme des règlements validés. */
@@ -93,6 +96,8 @@ export interface DonneesAchat {
   site_id?: string | null;
   campagne_id?: string | null;
   unite_transformation_id?: string | null;
+  date_reception_prevue?: Date | null;
+  date_paiement_prevue?: Date | null;
   lignes?: LigneAchatSaisie[];
 }
 
@@ -126,6 +131,8 @@ function formater(achat: DocumentAchat): AchatPublic {
     site_id: versChaine(achat.site_id),
     campagne_id: versChaine(achat.campagne_id),
     unite_transformation_id: versChaine(achat.unite_transformation_id),
+    date_reception_prevue: achat.date_reception_prevue ?? null,
+    date_paiement_prevue: achat.date_paiement_prevue ?? null,
     lignes: achat.lignes.map((ligne) => {
       const quantite = depuisDecimal(ligne.quantite)!;
       const prixUnitaire = depuisDecimal(ligne.prix_unitaire)!;
@@ -290,6 +297,26 @@ function erreurAchatNonValide(statut: StatutOperation) {
   return erreurs.conflit('achat_non_valide', `L’achat doit être validé (statut actuel : ${statut}).`, { statut });
 }
 
+/** Achat validé dont il reste à payer : total + récupéré − (réglé + retours + avoirs utilisés), comme soldeAchat. */
+export const EXPRESSION_RESTE_A_PAYER = {
+  $gt: [
+    { $add: ['$montant_total', { $ifNull: ['$montant_recupere', 0] }] },
+    { $add: ['$montant_regle', { $ifNull: ['$montant_retours', 0] }, { $ifNull: ['$montant_avoirs_utilises', 0] }] },
+  ],
+};
+
+export const SUIVIS_ACHAT = ['a_recevoir', 'reception_en_retard', 'a_payer', 'paiement_en_retard'] as const;
+export type SuiviAchat = (typeof SUIVIS_ACHAT)[number];
+
+/** Filtre de suivi : marchandises attendues, réceptions en retard, reste à payer, paiements prévus dépassés. */
+export function filtreSuiviAchat(suivi: SuiviAchat, maintenant = new Date()): Record<string, unknown> {
+  const valide = { statut: 'validee' };
+  if (suivi === 'a_recevoir') return { ...valide, statut_reception: { $in: ['en_cours', 'partiel'] } };
+  if (suivi === 'reception_en_retard') return { ...valide, statut_reception: { $in: ['en_cours', 'partiel'] }, date_reception_prevue: { $ne: null, $lte: maintenant } };
+  if (suivi === 'a_payer') return { ...valide, $expr: EXPRESSION_RESTE_A_PAYER };
+  return { ...valide, $expr: EXPRESSION_RESTE_A_PAYER, date_paiement_prevue: { $ne: null, $lte: maintenant } };
+}
+
 /**
  * Service du module achats, partagé par les trois activités.
  * Statut de l'achat : brouillon → validee → annulee. Statut de réception (achats d'articles
@@ -299,10 +326,11 @@ function erreurAchatNonValide(statut: StatutOperation) {
 export const achatService = {
   async lister(
     contexte: ContexteSession,
-    filtres: { activite?: Activite | 'general'; fournisseur_id?: string; statut?: StatutOperation; statut_reception?: StatutReception },
+    filtres: { activite?: Activite | 'general'; fournisseur_id?: string; statut?: StatutOperation; statut_reception?: StatutReception; suivi?: SuiviAchat },
     pagination: ParametresPagination,
   ): Promise<PageResultats<AchatPublic>> {
-    const filtre = filtreVisibilite(contexte, filtres.activite);
+    const visibilite = filtreVisibilite(contexte, filtres.activite);
+    const filtre: Record<string, unknown> = filtres.suivi ? { $and: [visibilite, filtreSuiviAchat(filtres.suivi)] } : visibilite;
     if (filtres.fournisseur_id) filtre.fournisseur_id = filtres.fournisseur_id;
     if (filtres.statut) filtre.statut = filtres.statut;
     if (filtres.statut_reception) filtre.statut_reception = filtres.statut_reception;
@@ -329,6 +357,8 @@ export const achatService = {
       site_id: donnees.site_id ?? null,
       campagne_id: donnees.campagne_id ?? null,
       unite_transformation_id: donnees.unite_transformation_id ?? null,
+      date_reception_prevue: donnees.date_reception_prevue ?? null,
+      date_paiement_prevue: donnees.date_paiement_prevue ?? null,
       lignes: donnees.lignes,
     };
     if (enregistrement && !authentificationService.possedePermission(contexte, 'achats', 'validation')) {
@@ -423,6 +453,15 @@ export const achatService = {
   /** Seul un brouillon se modifie. Les lignes transmises remplacent toutes les lignes. */
   async modifier(contexte: ContexteSession, id: string, donnees: DonneesAchat): Promise<AchatPublic> {
     const achat = await trouverVisible(contexte, id);
+    // Les dates prévues sont du planning, pas de la comptabilité : elles restent modifiables après validation.
+    const champsFournis = Object.entries(donnees).filter(([, valeur]) => valeur !== undefined).map(([champ]) => champ);
+    if (achat.statut === 'validee' && champsFournis.length > 0 && champsFournis.every((champ) => champ === 'date_reception_prevue' || champ === 'date_paiement_prevue')) {
+      await executerTransaction(async (session) => {
+        await AchatModel.updateOne({ _id: id, statut: 'validee' }, { $set: Object.fromEntries(champsFournis.map((champ) => [champ, donnees[champ as keyof DonneesAchat]])) }, { session });
+        await journalOperationService.enregistrer({ utilisateur_id: contexte.utilisateur_id, action: 'modification', collection: 'achats', document_id: id }, session);
+      });
+      return achatService.consulter(contexte, id);
+    }
     if (achat.statut !== 'brouillon') {
       throw erreurs.conflit('operation_non_modifiable', `Un achat au statut ${achat.statut} ne peut plus être modifié.`, {
         statut: achat.statut,
@@ -436,6 +475,8 @@ export const achatService = {
       campagne_id: donnees.campagne_id !== undefined ? donnees.campagne_id : versChaine(achat.campagne_id),
       unite_transformation_id:
         donnees.unite_transformation_id !== undefined ? donnees.unite_transformation_id : versChaine(achat.unite_transformation_id),
+      date_reception_prevue: donnees.date_reception_prevue !== undefined ? donnees.date_reception_prevue : (achat.date_reception_prevue ?? null),
+      date_paiement_prevue: donnees.date_paiement_prevue !== undefined ? donnees.date_paiement_prevue : (achat.date_paiement_prevue ?? null),
       lignes: donnees.lignes ?? lignesSaisies(achat),
     };
     await verifierSaisie(contexte, resultat, {
@@ -443,7 +484,7 @@ export const achatService = {
     });
 
     const modifications: Record<string, unknown> = {};
-    for (const champ of ['activite', 'fournisseur_id', 'date_achat', 'site_id', 'campagne_id', 'unite_transformation_id'] as const) {
+    for (const champ of ['activite', 'fournisseur_id', 'date_achat', 'site_id', 'campagne_id', 'unite_transformation_id', 'date_reception_prevue', 'date_paiement_prevue'] as const) {
       if (donnees[champ] !== undefined) modifications[champ] = donnees[champ];
     }
     if (donnees.lignes !== undefined) {
@@ -478,6 +519,8 @@ export const achatService = {
       site_id: versChaine(achat.site_id),
       campagne_id: versChaine(achat.campagne_id),
       unite_transformation_id: versChaine(achat.unite_transformation_id),
+      date_reception_prevue: achat.date_reception_prevue ?? null,
+      date_paiement_prevue: achat.date_paiement_prevue ?? null,
       lignes,
     }, { nouvelleUnite: false });
     const stockables = await produitService.lireStockables(lignes.flatMap((ligne) => (ligne.produit_id ? [ligne.produit_id] : [])));

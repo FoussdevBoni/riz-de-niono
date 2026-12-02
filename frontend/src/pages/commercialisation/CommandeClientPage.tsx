@@ -163,16 +163,20 @@ export function CommandeClientPage() {
                       {libelleReference(clients, fiche.client_id, 'Nom du client indisponible')}
                     </Link>,
                   ],
+                  ['Référence', fiche.reference],
                   ['Date', formaterDate(fiche.date_commande)],
+                  ['Livraison prévue le', fiche.date_livraison_prevue ? formaterDate(fiche.date_livraison_prevue) : null],
+                  ['Lieu de livraison', fiche.lieu_livraison],
                   ['Montant', formaterMontant(fiche.montant_total)],
                   ['Argent reçu', formaterMontant(fiche.paiements.recu)],
                   ['Avance disponible', formaterMontant(fiche.paiements.non_affecte)],
                   ['Reste à payer sur les livraisons', formaterMontant(fiche.reste_a_payer)],
                   ['Expédiée le', fiche.expediee_at ? formaterDate(fiche.expediee_at) : null],
                   ['Livrée le', fiche.livree_at ? formaterDate(fiche.livree_at) : null],
-                  ['Vente', fiche.vente_id ? <Link key="vente" to={`${cheminModule('ventes')}/${fiche.vente_id}`}>Ouvrir la vente créée</Link> : null],
+                  ['Vente (ancienne commande)', fiche.vente_id && !fiche.livraisons.length ? <Link key="vente" to={`${cheminModule('ventes')}/${fiche.vente_id}`}>Ouvrir la vente créée</Link> : null],
                   ['Annulée le', fiche.annulee_at ? formaterDate(fiche.annulee_at) : null],
                   ['Motif d’annulation', fiche.motif_annulation],
+                  ['Note', fiche.note],
                 ]}
               />
             </div>

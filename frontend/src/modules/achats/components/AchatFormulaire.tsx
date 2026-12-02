@@ -8,6 +8,9 @@ import { ChampSelection } from '../../../components/ChampSelection';
 import { useEnvoiFormulaire } from '../../../hooks/useEnvoiFormulaire';
 import { formaterMontant, formaterNombre } from '../../../utils/formatage';
 import { dateVersSaisie, decimalSaisi, decimalVersSaisie } from '../../../utils/saisie';
+import { useSession } from '../../authentification/hooks/useSession';
+import { possedePermission } from '../../authentification/utils/permissions';
+import { SelecteurFournisseur } from '../../fournisseurs/components/SelecteurFournisseur';
 import type { Fournisseur } from '../../fournisseurs/types/fournisseurTypes';
 import type { CampagneAgricole } from '../../production/campagnes-agricoles/types/campagneAgricoleTypes';
 import type { SiteProduction } from '../../production/sites-production/types/siteProductionTypes';
@@ -90,6 +93,10 @@ export function AchatFormulaire({
   const valider = peutValider && !achat && !brouillon;
   const [fournisseurId, setFournisseurId] = useChampBrouillon('fournisseurId', achat?.fournisseur_id ?? fournisseurInitial ?? '');
   const [date, setDate] = useChampBrouillon('date', dateVersSaisie(achat?.date_achat) || new Date().toISOString().slice(0, 10));
+  const [receptionPrevue, setReceptionPrevue] = useChampBrouillon('receptionPrevue', dateVersSaisie(achat?.date_reception_prevue));
+  const [paiementPrevu, setPaiementPrevu] = useChampBrouillon('paiementPrevu', dateVersSaisie(achat?.date_paiement_prevue));
+  const { profil } = useSession();
+  const peutCreerFournisseur = possedePermission(profil, 'fournisseurs', 'saisie');
   const [siteId, setSiteId] = useChampBrouillon('siteId', achat?.site_id ?? '');
   const [campagneId, setCampagneId] = useChampBrouillon('campagneId', achat?.campagne_id ?? '');
   const [uniteId, setUniteId] = useChampBrouillon('uniteId', achat?.unite_transformation_id ?? '');
@@ -109,7 +116,6 @@ export function AchatFormulaire({
   );
   const { envoi, executer, erreurChamp, erreurGenerale } = useEnvoiFormulaire();
 
-  const optionsFournisseurs = fournisseurs.filter((f) => f.actif || f._id === fournisseurId).map((f) => ({ valeur: f._id, libelle: f.nom }));
   const optionsSites = sites.filter((site) => site.actif || site._id === siteId).map((site) => ({ valeur: site._id, libelle: site.nom }));
   const optionsCampagnes = campagnes
     .filter((campagne) => (campagne.statut !== 'cloturee' && (!siteId || campagne.site_ids.includes(siteId))) || campagne._id === campagneId)
@@ -164,6 +170,8 @@ export function AchatFormulaire({
         } } : {}),
         fournisseur_id: fournisseurId,
         date_achat: date,
+        date_reception_prevue: receptionPrevue || null,
+        date_paiement_prevue: paiementPrevu || null,
         ...(activite === 'production' ? { site_id: siteId || null, campagne_id: campagneId || null } : {}),
         ...(activite === 'transformation' ? { unite_transformation_id: uniteId || null } : {}),
         lignes: lignes.map((ligne) => ({
@@ -181,6 +189,8 @@ export function AchatFormulaire({
     'activite',
     'fournisseur_id',
     'date_achat',
+    'date_reception_prevue',
+    'date_paiement_prevue',
     'site_id',
     'campagne_id',
     'unite_transformation_id',
@@ -198,16 +208,28 @@ export function AchatFormulaire({
     <form className="formulaire formulaire--carte" onSubmit={soumettre} noValidate>
       {generale && <Alerte ton="erreur">{generale}</Alerte>}
       <div className="grille-champs">
-        <ChampSelection
-          libelle="Fournisseur"
-          required
-          options={optionsFournisseurs}
-          value={fournisseurId}
-          onChange={(evenement) => setFournisseurId(evenement.target.value)}
-          erreur={erreurChamp('fournisseur_id')}
-          aide={fournisseurs.length === 0 ? 'Aucun fournisseur accessible : créez d’abord un fournisseur.' : undefined}
-        />
+        <SelecteurFournisseur fournisseurs={fournisseurs} fournisseurId={fournisseurId} onChange={setFournisseurId} peutCreer={peutCreerFournisseur} erreur={erreurChamp('fournisseur_id')} />
         <ChampFormulaire libelle="Date de l’achat" type="date" required value={date} onChange={(evenement) => setDate(evenement.target.value)} erreur={erreurChamp('date_achat')} />
+      </div>
+      <div className="grille-champs">
+        <ChampFormulaire
+          libelle="Marchandises attendues le"
+          type="date"
+          min={date || undefined}
+          value={receptionPrevue}
+          onChange={(evenement) => setReceptionPrevue(evenement.target.value)}
+          erreur={erreurChamp('date_reception_prevue')}
+          aide="Facultatif. Un retard de réception est signalé à l’accueil."
+        />
+        <ChampFormulaire
+          libelle="Paiement prévu le"
+          type="date"
+          min={date || undefined}
+          value={paiementPrevu}
+          onChange={(evenement) => setPaiementPrevu(evenement.target.value)}
+          erreur={erreurChamp('date_paiement_prevue')}
+          aide="Facultatif. Rappelé à l’accueil s’il reste à payer."
+        />
       </div>
       {activite === 'production' && (
         <div className="grille-champs">

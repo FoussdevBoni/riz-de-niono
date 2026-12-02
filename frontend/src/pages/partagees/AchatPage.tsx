@@ -33,6 +33,7 @@ import { useMouvementsOrigine } from '../../modules/stock/hooks/useMouvementsOri
 import { LIBELLES_SENS } from '../../modules/stock/utils/libellesStock';
 import { useUnitesReference } from '../../modules/transformation/unites-transformation/hooks/useUnitesReference';
 import { codeErreur, detailsErreur, messageErreur } from '../../utils/erreurs';
+import { dateVersSaisie } from '../../utils/saisie';
 import { estNul, formaterDate, formaterMontant, formaterQuantite } from '../../utils/formatage';
 import { cheminModule } from '../../navigation/menusNavigation';
 
@@ -243,12 +244,26 @@ export function AchatPage() {
                   ...(fiche.activite === 'transformation'
                     ? ([['Unité', fiche.unite_transformation_id ? (unites.find((u) => u._id === fiche.unite_transformation_id)?.nom ?? null) : null]] as [string, string | null][])
                     : []),
+                  ['Marchandises attendues le', fiche.date_reception_prevue && fiche.statut_reception !== 'recu' ? formaterDate(fiche.date_reception_prevue) : null],
+                  ['Paiement prévu le', fiche.date_paiement_prevue && Number(fiche.solde_restant) > 0 ? formaterDate(fiche.date_paiement_prevue) : null],
                   ['Validé le', fiche.validated_at ? formaterDate(fiche.validated_at) : null],
                   ['Reçu le', fiche.recu_at ? formaterDate(fiche.recu_at) : null],
                   ['Annulé le', fiche.annulee_at ? formaterDate(fiche.annulee_at) : null],
                   ['Motif d’annulation', fiche.motif_annulation],
                 ]}
               />
+              {fiche.statut === 'validee' && possedePermission(profil, 'achats', 'saisie') && (fiche.statut_reception !== 'recu' || Number(fiche.solde_restant) > 0) && (
+                <DatesPrevues
+                  key={`${fiche.date_reception_prevue ?? ''}|${fiche.date_paiement_prevue ?? ''}`}
+                  reception={fiche.statut_reception !== 'recu' ? dateVersSaisie(fiche.date_reception_prevue) : null}
+                  paiement={Number(fiche.solde_restant) > 0 ? dateVersSaisie(fiche.date_paiement_prevue) : null}
+                  onEnregistrer={async (dates) => {
+                    await achatService.modifier(fiche._id, dates);
+                    setMessage('Dates prévues enregistrées.');
+                    requete.recharger();
+                  }}
+                />
+              )}
             </div>
 
             <div className="section-fiche panneau">
@@ -480,5 +495,41 @@ export function AchatPage() {
         </DialogueAction>
       )}
     </section>
+  );
+}
+
+/** Dates prévues de réception et de paiement : planning modifiable après validation, sans toucher aux montants. */
+function DatesPrevues({ reception, paiement, onEnregistrer }: { reception: string | null; paiement: string | null; onEnregistrer: (dates: { date_reception_prevue?: string | null; date_paiement_prevue?: string | null }) => Promise<void> }) {
+  const [dateReception, setDateReception] = useState(reception ?? '');
+  const [datePaiement, setDatePaiement] = useState(paiement ?? '');
+  const [envoi, setEnvoi] = useState(false);
+  const [erreur, setErreur] = useState('');
+  const modifie = (reception !== null && dateReception !== reception) || (paiement !== null && datePaiement !== paiement);
+  return (
+    <form
+      className="formulaire panneau"
+      onSubmit={(evenement) => {
+        evenement.preventDefault();
+        setEnvoi(true);
+        setErreur('');
+        onEnregistrer({
+          ...(reception !== null ? { date_reception_prevue: dateReception || null } : {}),
+          ...(paiement !== null ? { date_paiement_prevue: datePaiement || null } : {}),
+        })
+          .catch((cause: unknown) => setErreur(messageErreur(cause)))
+          .finally(() => setEnvoi(false));
+      }}
+    >
+      {erreur && <Alerte ton="erreur">{erreur}</Alerte>}
+      <div className="grille-champs">
+        {reception !== null && <ChampFormulaire libelle="Marchandises attendues le" type="date" value={dateReception} onChange={(evenement) => setDateReception(evenement.target.value)} />}
+        {paiement !== null && <ChampFormulaire libelle="Paiement prévu le" type="date" value={datePaiement} onChange={(evenement) => setDatePaiement(evenement.target.value)} />}
+      </div>
+      <div className="formulaire__actions">
+        <button type="submit" className="bouton bouton--secondaire bouton--petit" disabled={envoi || !modifie}>
+          {envoi ? 'Enregistrement…' : 'Enregistrer les dates prévues'}
+        </button>
+      </div>
+    </form>
   );
 }

@@ -76,7 +76,7 @@ import { ProfilModifierPage } from '../pages/profil/ProfilModifierPage';
 import { ProfilMotDePassePage } from '../pages/profil/ProfilMotDePassePage';
 import { ProfilPage } from '../pages/profil/ProfilPage';
 import { AccesRefusePage } from '../pages/systeme/AccesRefusePage';
-import { ConditionnementsPage, StocksInitiauxPage } from '../pages/partagees/OperationsStockPages';
+import { ConditionnementNouveauPage, ConditionnementsPage, StockInitialNouveauPage, StocksInitiauxPage } from '../pages/partagees/OperationsStockPages';
 import { AvoirPage, AvoirsPage } from '../pages/commercialisation/AvoirsPages';
 import { DevisFichePage, DevisListePage, DevisNouveauPage } from '../pages/commercialisation/DevisPages';
 import { MediasSitePage, MessagesSitePage, ProduitSitePage, SiteGestionPage } from '../pages/partagees/SiteGestionPages';
@@ -198,8 +198,8 @@ const PAGES_PARTAGEES: Record<string, PagesModule> = {
     modifier: CategorieProduitModifierPage,
   },
   fournisseurs: { liste: FournisseursPage, nouveau: FournisseurNouveauPage, fiche: FournisseurPage, modifier: FournisseurModifierPage },
-  conditionnements: { liste: ConditionnementsPage },
-  'stocks-initiaux': { liste: StocksInitiauxPage },
+  conditionnements: { liste: ConditionnementsPage, nouveau: ConditionnementNouveauPage },
+  'stocks-initiaux': { liste: StocksInitiauxPage, nouveau: StockInitialNouveauPage, actionEcriture: 'validation' },
   achats: { liste: AchatsPage, nouveau: AchatNouveauPage, fiche: AchatPage, modifier: AchatModifierPage },
   'reglements-fournisseurs': {
     liste: ReglementsFournisseursPage,

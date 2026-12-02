@@ -11,4 +11,7 @@ export const fournisseurService = {
   consulter: (id: string, signal?: AbortSignal) => clientHttp.get<Fournisseur>(`/fournisseurs/${id}`, undefined, signal),
   creer: (donnees: DonneesFournisseur) => clientHttp.post<Fournisseur>('/fournisseurs', donnees),
   modifier: (id: string, donnees: DonneesFournisseur) => clientHttp.patch<Fournisseur>(`/fournisseurs/${id}`, donnees),
+  /** Fiches proches (même téléphone, nom voisin) avant une création rapide. */
+  rapprocher: (criteres: { nom?: string; telephone?: string }, signal?: AbortSignal) =>
+    clientHttp.get<{ items: { _id: string; nom: string; telephone: string | null; score: number; raisons: string[] }[] }>('/fournisseurs/rapprochement', criteres, signal),
 };

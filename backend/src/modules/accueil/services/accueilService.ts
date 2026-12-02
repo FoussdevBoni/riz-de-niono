@@ -1,3 +1,4 @@
+import { filtreSuiviAchat, type SuiviAchat } from '../../achats/services/achatService.js';
 import { Types } from 'mongoose';
 
 import { decimal, depuisDecimal } from '../../../database/decimalMongo.js';
@@ -178,16 +179,17 @@ export const accueilService = {
       taches.push(VenteModel.countDocuments({ statut: 'brouillon', activite: { $in: o.ventesActivites } }).then((n) => ajouter({ code: 'ventes_brouillon', libelle: 'vente(s) en brouillon', nombre: n, chemin: 'ventes', parametres: { statut: 'brouillon' }, ton: 'info' })));
     }
     if (o.peut('achats')) {
-      taches.push(
-        AchatModel.countDocuments({ statut: 'validee', activite: { $in: o.activites }, statut_reception: { $in: ['en_cours', 'partiel'] }, ...filtreSites }).then((n) =>
-          ajouter({ code: 'achats_a_recevoir', libelle: 'achat(s) avec des marchandises attendues', nombre: n, chemin: 'achats', parametres: { statut_reception: 'en_cours' }, ton: 'info' }),
-        ),
-      );
-      taches.push(
-        AchatModel.countDocuments({ statut: 'validee', activite: { $in: o.activites }, statut_reception: { $in: ['en_cours', 'partiel'] }, date_reception_prevue: { $ne: null, $lte: maintenant }, ...filtreSites }).then((n) =>
-          ajouter({ code: 'receptions_en_retard', libelle: 'réception(s) prévue(s) dépassée(s)', nombre: n, chemin: 'achats', parametres: { statut_reception: 'en_cours' }, ton: 'attention' }),
-        ),
-      );
+      const achatsVisibles = { activite: { $in: o.activites }, ...filtreSites };
+      const suivis: [SuiviAchat, string, string, 'info' | 'attention'][] = [
+        ['a_recevoir', 'achats_a_recevoir', 'achat(s) avec des marchandises attendues', 'info'],
+        ['reception_en_retard', 'receptions_en_retard', 'réception(s) prévue(s) dépassée(s)', 'attention'],
+        ['paiement_en_retard', 'paiements_fournisseurs_en_retard', 'paiement(s) fournisseur prévu(s) dépassé(s)', 'attention'],
+      ];
+      for (const [suivi, code, libelle, ton] of suivis) {
+        taches.push(
+          AchatModel.countDocuments({ ...achatsVisibles, ...filtreSuiviAchat(suivi, maintenant) }).then((n) => ajouter({ code, libelle, nombre: n, chemin: 'achats', parametres: { suivi }, ton })),
+        );
+      }
       taches.push(AchatModel.countDocuments({ statut: 'brouillon', activite: { $in: o.activites }, ...filtreSites }).then((n) => ajouter({ code: 'achats_brouillon', libelle: 'achat(s) en brouillon', nombre: n, chemin: 'achats', parametres: { statut: 'brouillon' }, ton: 'info' })));
     }
     if (o.peut('depenses')) {

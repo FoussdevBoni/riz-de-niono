@@ -30,7 +30,7 @@ export function ParametresEntreprisePage() {
     <section className="page-etroite">
       <EnTetePage
         titre="Paramètres de l’entreprise"
-        sousTitre="Coordonnées et devise."
+        sousTitre="Coordonnées, devise, WhatsApp du site et mentions légales des documents."
         actions={
           requete.donnees &&
           possedePermission(profil, 'parametres_entreprise', 'administration') && (
@@ -49,7 +49,12 @@ export function ParametresEntreprisePage() {
               ['Adresse', parametres.coordonnees.adresse],
               ['Téléphone', parametres.coordonnees.telephone],
               ['Adresse électronique', parametres.coordonnees.email],
+              ['WhatsApp', parametres.whatsapp],
               ['Devise', <code key="devise">{parametres.devise}</code>],
+              ['NIF', parametres.fiscal?.nif],
+              ['RCCM', parametres.fiscal?.rccm],
+              ['TVA', parametres.fiscal?.taux_tva != null ? `${parametres.fiscal.taux_tva} %` : 'Aucune TVA appliquée'],
+              ['Mentions sur les documents', parametres.fiscal?.mentions],
               ['Modifiés le', formaterDate(parametres.updated_at)],
             ]}
           />
@@ -59,7 +64,7 @@ export function ParametresEntreprisePage() {
   );
 }
 
-const CHAMPS = ['nom', 'adresse', 'telephone', 'email', 'devise', 'coordonnees'] as const;
+const CHAMPS = ['nom', 'adresse', 'telephone', 'email', 'devise', 'coordonnees', 'whatsapp', 'fiscal', 'fiscal.taux_tva'] as const;
 
 function FormulaireParametres({ parametres }: { parametres: ParametresEntreprise }) {
   const navigate = useNavigationEdition();
@@ -68,6 +73,13 @@ function FormulaireParametres({ parametres }: { parametres: ParametresEntreprise
   const [telephone, setTelephone] = useChampBrouillon('telephone', parametres.coordonnees.telephone ?? '');
   const [email, setEmail] = useChampBrouillon('email', parametres.coordonnees.email ?? '');
   const [devise, setDevise] = useChampBrouillon('devise', parametres.devise);
+  const [whatsapp, setWhatsapp] = useChampBrouillon('whatsapp', parametres.whatsapp ?? '');
+  const [nif, setNif] = useChampBrouillon('nif', parametres.fiscal?.nif ?? '');
+  const [rccm, setRccm] = useChampBrouillon('rccm', parametres.fiscal?.rccm ?? '');
+  const [tva, setTva] = useChampBrouillon('taux_tva', parametres.fiscal?.taux_tva != null ? String(parametres.fiscal.taux_tva) : '');
+  const [mentions, setMentions] = useChampBrouillon('mentions', parametres.fiscal?.mentions ?? '');
+  const tauxSaisi = tva.trim().replace(',', '.');
+  const tvaValide = tauxSaisi === '' || (/^\d{1,3}(\.\d{1,2})?$/.test(tauxSaisi) && Number(tauxSaisi) <= 100);
   const { envoi, executer, erreurChamp, erreurGenerale } = useEnvoiFormulaire();
   const deviseValide = /^[A-Za-z]{3}$/.test(devise.trim());
 
@@ -79,6 +91,8 @@ function FormulaireParametres({ parametres }: { parametres: ParametresEntreprise
         // Coordonnées fusionnées côté API ; une saisie vide efface le champ (null).
         coordonnees: { adresse: texteFacultatif(adresse), telephone: texteFacultatif(telephone), email: texteFacultatif(email) },
         devise: devise.trim().toUpperCase(),
+        whatsapp: texteFacultatif(whatsapp),
+        fiscal: { nif: texteFacultatif(nif), rccm: texteFacultatif(rccm), taux_tva: tauxSaisi === '' ? null : Number(tauxSaisi), mentions: texteFacultatif(mentions) },
       });
       navigate(BASE, { state: { message: 'Paramètres enregistrés.' } });
     });
@@ -103,11 +117,42 @@ function FormulaireParametres({ parametres }: { parametres: ParametresEntreprise
         erreur={erreurChamp('devise')}
         aide={deviseValide ? 'Code ISO 4217 de trois lettres, par exemple XOF.' : 'Trois lettres attendues, par exemple XOF.'}
       />
+      <ChampFormulaire
+        libelle="WhatsApp (site public)"
+        type="tel"
+        maxLength={30}
+        placeholder="+223 70 00 00 00"
+        value={whatsapp}
+        onChange={(evenement) => setWhatsapp(evenement.target.value)}
+        erreur={erreurChamp('whatsapp')}
+        aide="Affiché sur le site pour être contacté directement. Laissez vide pour ne pas l’afficher."
+      />
+      <fieldset className="formulaire">
+        <legend className="champ__libelle">Mentions légales des documents</legend>
+        <p className="texte-doux">Imprimées sur les devis, factures et reçus seulement si elles sont renseignées.</p>
+        <div className="grille-champs">
+          <ChampFormulaire libelle="NIF" maxLength={60} value={nif} onChange={(evenement) => setNif(evenement.target.value)} />
+          <ChampFormulaire libelle="RCCM" maxLength={60} value={rccm} onChange={(evenement) => setRccm(evenement.target.value)} />
+          <ChampFormulaire
+            libelle="Taux de TVA (%)"
+            inputMode="decimal"
+            maxLength={6}
+            value={tva}
+            onChange={(evenement) => setTva(evenement.target.value)}
+            erreur={erreurChamp('fiscal.taux_tva') ?? (tvaValide ? undefined : 'Un pourcentage entre 0 et 100, ou vide.')}
+            aide="Laissez vide si vous n’appliquez pas de TVA."
+          />
+        </div>
+        <label className="champ">
+          <span className="champ__libelle">Autres mentions</span>
+          <textarea className="champ__saisie" rows={3} maxLength={500} value={mentions} onChange={(evenement) => setMentions(evenement.target.value)} />
+        </label>
+      </fieldset>
       <div className="formulaire__actions">
         <Link to={BASE} className="bouton bouton--secondaire">
           Annuler
         </Link>
-        <button type="submit" className="bouton" disabled={envoi || !nom.trim() || !deviseValide}>
+        <button type="submit" className="bouton" disabled={envoi || !nom.trim() || !deviseValide || !tvaValide}>
           {envoi ? 'Enregistrement…' : 'Enregistrer'}
         </button>
       </div>

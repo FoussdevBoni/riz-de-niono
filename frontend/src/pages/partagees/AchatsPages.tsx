@@ -33,7 +33,14 @@ import { formaterDate, formaterMontant } from '../../utils/formatage';
 import { cheminModule } from '../../navigation/menusNavigation';
 import { FiltreActivite } from '../../components/FiltreActivite';
 
-const FILTRES = ['fournisseur_id', 'statut', 'statut_reception', 'page'] as const;
+const FILTRES = ['fournisseur_id', 'statut', 'statut_reception', 'suivi', 'page'] as const;
+
+const OPTIONS_SUIVI = [
+  { valeur: 'a_recevoir', libelle: 'Marchandises attendues' },
+  { valeur: 'reception_en_retard', libelle: 'Réception en retard' },
+  { valeur: 'a_payer', libelle: 'Reste à payer' },
+  { valeur: 'paiement_en_retard', libelle: 'Paiement en retard' },
+];
 
 /** /:activite/achats : achats de l'activité ouverte, filtres fournisseur, statut et réception. */
 export function AchatsPage() {
@@ -45,13 +52,13 @@ export function AchatsPage() {
   const requete = useRequete(
     (signal) =>
       achatService.lister(
-        { activite, fournisseur_id: filtres.fournisseur_id, statut: filtres.statut, statut_reception: filtres.statut_reception, page, taille_page: 25 },
+        { activite, fournisseur_id: filtres.fournisseur_id, statut: filtres.statut, statut_reception: filtres.statut_reception, suivi: filtres.suivi, page, taille_page: 25 },
         signal,
       ),
-    [activite, filtres.fournisseur_id, filtres.statut, filtres.statut_reception, page],
+    [activite, filtres.fournisseur_id, filtres.statut, filtres.statut_reception, filtres.suivi, page],
   );
   const fournisseurs = optionsFournisseurs(useFournisseursReference(profil));
-  const filtre = Boolean(filtres.fournisseur_id || filtres.statut || filtres.statut_reception);
+  const filtre = Boolean(filtres.fournisseur_id || filtres.statut || filtres.statut_reception || filtres.suivi);
 
   return (
     <section>
@@ -73,6 +80,7 @@ export function AchatsPage() {
         )}
         <SelectFiltre libelle="Statut" libelleTous="Tous les statuts" valeur={filtres.statut ?? ''} options={OPTIONS_STATUT_PRODUCTION} onChange={(valeur) => definir('statut', valeur)} />
         <SelectFiltre libelle="Réception" libelleTous="Toutes" valeur={filtres.statut_reception ?? ''} options={OPTIONS_RECEPTION} onChange={(valeur) => definir('statut_reception', valeur)} />
+        <SelectFiltre libelle="Suivi" libelleTous="Tous les achats" valeur={filtres.suivi ?? ''} options={OPTIONS_SUIVI} onChange={(valeur) => definir('suivi', valeur)} />
         {filtre && (
           <button type="button" className="bouton bouton--fantome-sombre" onClick={reinitialiser}>
             Effacer les filtres

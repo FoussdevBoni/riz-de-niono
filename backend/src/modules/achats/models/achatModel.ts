@@ -37,6 +37,8 @@ export interface DocumentAchat {
   site_id: Types.ObjectId | null;
   campagne_id: Types.ObjectId | null;
   unite_transformation_id: Types.ObjectId | null;
+  date_reception_prevue?: Date | null;
+  date_paiement_prevue?: Date | null;
   lignes: DocumentLigneAchat[];
   empreinte_creation?: string;
   montant_total: Types.Decimal128;
