@@ -75,7 +75,7 @@ Constats :
 
 ## Reste à faire
 
-- Achats : annulation contrôlée des retours, utilisation des avoirs fournisseurs sur d’autres achats, création rapide du fournisseur et dates prévues.
+- Achats : annulation contrôlée des retours et mise en conformité des avoirs et remboursements fournisseurs avec les registres prévus au §5. La fiche achat permet déjà d’utiliser un avoir sur un autre achat du même fournisseur.
 - Modèles de rôles modifiables pour les fonctions métier.
 - Tests d'intégration des nouveaux parcours et non-régression complète. Les scénarios de commercialisation ont été alignés sur les réservations et la modification avant livraison. Vérification globale en cours.
 - Rejouer les suites Achats et Inventaires/Dépenses après les corrections du test de visibilité des achats sans site et de l'ordre de validation des dépenses de production. Les tests ciblés ajoutés après la première exécution ont réussi.
@@ -87,4 +87,4 @@ Constats :
 
 ## Blocages
 
-- Aucun blocage déclaré pour la reprise. Personal Pilot est écarté à la demande de l’utilisateur.
+- Arbitrage en attente sur la reprise des avoirs et remboursements fournisseurs historiques, actuellement enregistrés dans les achats. Personal Pilot est écarté à la demande de l’utilisateur.
