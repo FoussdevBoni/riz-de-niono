@@ -68,16 +68,19 @@ Constats :
 - **Paramètres de l'entreprise.** Ajout du WhatsApp et des informations fiscales (NIF, RCCM, taux de TVA facultatif, mentions). Aucun taux n'est supposé.
 - **Tests.** Nouvelle suite `tests/siteWeb.test.ts` (`npm run test:site`) : brouillon et publication avec révision, projection publique, devis et messages idempotents, champ piège, limite par visiteur relayé, notifications, recherche et accueil.
 
+- **Suite (2 déc. 2026).** Stock par format avec filtres « sous le seuil » et « en stock ». Mise en sacs et stock de départ en fenêtres de saisie. Dates prévues de réception et de paiement des achats, avec un filtre de suivi partagé avec l'accueil. Création rapide de fournisseur. Commandes avec date et lieu de livraison. Paramètres WhatsApp et fiscaux. Administration complète du site : apparence, retrait, images, messages rattachables, médiathèque. Notifications avec compteur.
+- **Rapports.** Le module `/rapports/:type` couvre dix rapports. Le coût des ventes est rattaché à la date de la vente ou du retour. Le résultat est masqué tant que moins de 95 % du coût est connu. La page Rapports permet l'export CSV. Tests `tests/rapports.test.ts`, dont la vente rapide. Vérifié dans le navigateur sur ordinateur et téléphone.
+
 ## Reste à faire
 
 - Achats : annulation contrôlée des retours, utilisation des avoirs fournisseurs sur d’autres achats, création rapide du fournisseur et dates prévues.
 - Modèles de rôles modifiables pour les fonctions métier.
 - Tests d'intégration des nouveaux parcours et non-régression complète. Les scénarios de commercialisation ont été alignés sur les réservations et la modification avant livraison. Vérification globale en cours.
 - Rejouer les suites Achats et Inventaires/Dépenses après les corrections du test de visibilité des achats sans site et de l'ordre de validation des dépenses de production. Les tests ciblés ajoutés après la première exécution ont réussi.
-- Dépenses : paiement en saisie unique et consolidation des flux dans les rapports. Opérations agricoles sans campagne + rattachement, transformation enrichie (plusieurs sorties, mise en sacs, frais), valorisation des récoltes et régularisations, rapports.
+- Dépenses : paiement en saisie unique et consolidation des flux dans les rapports. Valorisation provisoire des récoltes et régularisations propagées (lot 7) ; vérifier la transformation enrichie.
 - Transverses : documents PDF, journal lisible, modèles de droits, alertes (stock bas, livraisons et réceptions en retard) en notifications.
 - Site web : apparence configurable, authentification et URL signées pour les justificatifs privés historiques, notifications e-mail, tests de téléversement et validation complète dans le navigateur.
-- Frontend de gestion : pages Notifications, Recherche et Site web alignées sur les nouvelles API ; stock par format et filtre « sous le seuil » ; commandes avec formats et date prévue ; création rapide de fournisseur et de produit ; paramètres WhatsApp et fiscaux ; page Rapports.
+- Frontend de gestion : création rapide de produit dans les formulaires.
 - Vérification globale, navigateur, build, push.
 
 ## Blocages
