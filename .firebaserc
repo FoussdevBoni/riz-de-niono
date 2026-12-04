@@ -1,5 +1,18 @@
 {
   "projects": {
     "default": "riz-de-niono"
-  }
+  },
+  "targets": {
+    "riz-de-niono": {
+      "hosting": {
+        "logiciel": [
+          "riz-de-niono"
+        ],
+        "site": [
+          "riz-de-niono-site"
+        ]
+      }
+    }
+  },
+  "etags": {}
 }

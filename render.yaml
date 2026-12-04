@@ -23,7 +23,7 @@ services:
       - key: URL_FRONTEND
         value: https://riz-de-niono.web.app
       - key: ORIGINES_AUTORISEES
-        value: https://riz-de-niono.web.app,https://riz-de-niono.firebaseapp.com
+        value: https://riz-de-niono.web.app,https://riz-de-niono.firebaseapp.com,https://riz-de-niono-site.web.app,https://riz-de-niono-site.firebaseapp.com
       - key: MONGODB_URI
         sync: false
       - key: RESEND_API_KEY
