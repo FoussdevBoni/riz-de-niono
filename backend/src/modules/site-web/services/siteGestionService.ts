@@ -24,6 +24,8 @@ import {
   type DocumentMessageSite,
 } from '../models/siteModels.js';
 
+export { MODELES_SECTION } from '../models/siteModels.js';
+
 export type TypeContenu = 'pages' | 'actualites';
 
 const MODELES = { pages: SitePageModel, actualites: SiteActualiteModel } as const;
@@ -60,6 +62,7 @@ async function imagesUtilisees(): Promise<Set<string>> {
   const parcourir = (contenu: ContenuSite | null | undefined) => {
     if (!contenu) return;
     if (contenu.image_id) ids.add(String(contenu.image_id));
+    if (contenu.appel?.image_id) ids.add(String(contenu.appel.image_id));
     for (const section of contenu.sections) if (section.image_id) ids.add(String(section.image_id));
   };
   for (const document of [...pages, ...actualites]) {
@@ -106,7 +109,7 @@ export const siteGestionService = {
   /** Brouillon : n'apparaît pas sur le site. Contrôle de révision : deux personnes ne s'écrasent pas. */
   async enregistrerBrouillon(contexte: ContexteSession, type: TypeContenu, slug: string, revision: number, brouillon: ContenuSite) {
     if (type === 'pages' && !(PAGES_SITE as readonly string[]).includes(slug)) throw erreurs.ressourceIntrouvable('Page introuvable.');
-    await verifierImages([brouillon.image_id as string | null, ...brouillon.sections.map((s) => s.image_id as string | null)]);
+    await verifierImages([brouillon.image_id as string | null, brouillon.appel?.image_id as string | null, ...brouillon.sections.map((s) => s.image_id as string | null)]);
     try {
       const document = await MODELES[type].findOneAndUpdate({ slug, revision }, { $set: { brouillon }, $inc: { revision: 1 } }, { new: true, upsert: revision === 0 }).lean<DocumentEditorial>();
       if (!document) throw erreurRevision();

@@ -97,7 +97,7 @@ export async function initialiserComptesTests(): Promise<{ administrateur: Compt
   if (base !== configuration.mongodbBaseTests) {
     throw new Error(`Les comptes de tests ne sont créés que dans « ${configuration.mongodbBaseTests} » (base ouverte : ${base}).`);
   }
-  // Garde-fou : jamais sur une base protégée, sur la base de l'application ou hors base « _tests ».
+  // Garde-fou : jamais sur une base protégée ou hors base « _tests ».
   verifierBaseDeTests(base);
   const administrateur = lireCompte('COMPTE_TEST_ADMIN');
   const limite = lireCompte('COMPTE_TEST_LIMITE');

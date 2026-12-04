@@ -4,8 +4,8 @@ Document unique de suivi et de reprise. Branche `v2`. Référence : CDC V2 + `do
 
 ## Règles de reprise
 
-- Bases : `riz_de_niono_v2_dev` (dev), `riz_de_niono_v2_tests` (tests). Jamais `riz_de_niono` (production V1).
-- Migrations : sauvegarde (`npm run base:sauvegarder -- --base <base>`), puis `npm run migrations:appliquer -- --base <base> --confirmer`. Base de tests : `MONGODB_BASE=riz_de_niono_v2_tests npm run migrations:appliquer -- --base riz_de_niono_v2_tests --confirmer`.
+- Bases : `riz_de_niono_tests` (développement et tests) et `riz_de_niono` (principale). Deux au plus ; jamais `riz_de_niono` en développement.
+- Migrations : sauvegarde (`npm run base:sauvegarder -- --base <base>`), puis `npm run migrations:appliquer -- --base <base> --confirmer`. Base de tests : `npm run migrations:appliquer -- --base riz_de_niono_tests --confirmer`.
 - Tests : une suite après l'autre (`--test-concurrency=1`), jamais deux exécutions en parallèle (comptes partagés). Atlas est lent (~15 s par test) et le réseau parfois coupé : relancer en cas d'erreur réseau.
 - Écrire les gros fichiers avec l'outil d'écriture ou des scripts Python dans le dossier temporaire : les heredocs Bash échouent sur certains contenus.
 

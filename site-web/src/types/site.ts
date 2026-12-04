@@ -1,5 +1,6 @@
 export interface ImageSite { url: string; texte?: string }
-export interface Contenu { titre: string; description?: string; image?: ImageSite; sections?: { titre: string; texte: string; image?: ImageSite }[] }
+export interface SectionSite { titre: string; texte: string; image?: ImageSite; modele?: 'standard' | 'activite' | 'demarche' | 'titre_activites' | 'titre_produits' }
+export interface Contenu { titre: string; description?: string; image?: ImageSite; sections?: SectionSite[]; appel?: { titre?: string; texte?: string; bouton?: string; image?: ImageSite } | null; seo_titre?: string; seo_description?: string }
 export interface Actualite extends Contenu { slug: string }
 export interface Produit {
   id: string;
@@ -32,6 +33,8 @@ export interface Entreprise {
   };
 }
 export interface PageSite {
+  /** Une lecture de l'API a échoué : contenus dynamiques absents, contenus éditoriaux par défaut affichés. */
+  indisponible?: boolean;
   chemin: string;
   entreprise: Entreprise | null;
   produit: Produit | null;

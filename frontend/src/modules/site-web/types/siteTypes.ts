@@ -2,9 +2,19 @@
 
 export type TypeContenuSite = 'pages' | 'actualites';
 
+export type ModeleSectionSite = 'standard' | 'activite' | 'demarche' | 'titre_activites' | 'titre_produits';
+
 export interface SectionSite {
   titre: string;
   texte: string;
+  image_id?: string | null;
+  modele?: ModeleSectionSite;
+}
+
+export interface AppelSite {
+  titre?: string | null;
+  texte?: string | null;
+  bouton?: string | null;
   image_id?: string | null;
 }
 
@@ -13,6 +23,9 @@ export interface ContenuSite {
   description?: string | null;
   image_id?: string | null;
   sections: SectionSite[];
+  appel?: AppelSite | null;
+  seo_titre?: string | null;
+  seo_description?: string | null;
 }
 
 export interface EditorialSite {

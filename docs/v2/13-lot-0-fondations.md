@@ -1,5 +1,7 @@
 # 13 — Lot 0 : fondations et sécurité
 
+> **Remplacé le 2 décembre 2026** : le projet utilise deux bases au plus, `riz_de_niono` (principale) et `riz_de_niono_tests` (développement et tests). Les bases V2 et éphémères citées ci-dessous sont historiques ; voir 09.
+
 Réalisé le 1er décembre 2026 sur la branche `v2`. Aucun déploiement, aucune migration de données, aucune écriture dans les bases V1.
 
 ## 1. Bases MongoDB
@@ -49,9 +51,9 @@ npm run base:restaurer -- --source <dossier> --cible <base V2> [--remplacer]
 ## 3. Migrations
 
 ```
-npm run migrations:etat -- --base riz_de_niono_v2_dev
-npm run migrations:appliquer -- --base riz_de_niono_v2_dev [--confirmer]
-npm run migrations:reprendre -- --base riz_de_niono_v2_dev --migration NNN-nom
+npm run migrations:etat -- --base riz_de_niono_tests
+npm run migrations:appliquer -- --base riz_de_niono_tests [--confirmer]
+npm run migrations:reprendre -- --base riz_de_niono_tests --migration NNN-nom
 ```
 
 - `--base` doit être identique à `MONGODB_BASE` : la base visée est vérifiée explicitement ; le garde-fou s'applique en plus.

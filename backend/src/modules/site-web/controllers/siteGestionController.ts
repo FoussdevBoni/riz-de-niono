@@ -15,7 +15,7 @@ import {
   obligatoire,
   type Donnees,
 } from '../../../http/validation/validationRequete.js';
-import { siteGestionService, type TypeContenu } from '../services/siteGestionService.js';
+import { MODELES_SECTION, siteGestionService, type TypeContenu } from '../services/siteGestionService.js';
 import { lireSlug } from './sitePublicController.js';
 
 function lireType(valeur: unknown): TypeContenu {
@@ -23,22 +23,37 @@ function lireType(valeur: unknown): TypeContenu {
   return valeur;
 }
 
+/** Champs facultatifs laissés vides dans l'éditeur (« » ou null) : traités comme absents. */
+function lireSansVides(valeur: unknown): Donnees {
+  return Object.fromEntries(Object.entries(lireCorps(valeur)).filter(([, contenu]) => contenu !== null && !(typeof contenu === 'string' && !contenu.trim())));
+}
+
 function lireContenu(valeur: unknown) {
-  const donnees = lireCorps(valeur);
+  const donnees = lireSansVides(valeur);
   const sections = lireListe(donnees, 'sections') ?? [];
   if (sections.length > 16) throw erreurs.donneesInvalides('Le contenu est limité à 16 sections.', { champ: 'sections' });
+  const appel = donnees.appel ? lireSansVides(donnees.appel) : null;
   return {
     titre: obligatoire(lireChaine(donnees, 'titre', { max: 140 }), 'titre'),
     description: lireChaine(donnees, 'description', { max: 300 }) ?? null,
     image_id: lireObjectId(donnees, 'image_id') ?? null,
     sections: sections.map((section, index) => {
-      const bloc = lireCorps(section);
+      const bloc = lireSansVides(section);
       return {
         titre: obligatoire(lireChaine(bloc, 'titre', { max: 140 }), `sections[${index}].titre`),
         texte: obligatoire(lireChaine(bloc, 'texte', { max: 6000 }), `sections[${index}].texte`),
         image_id: lireObjectId(bloc, 'image_id') ?? null,
+        modele: lireFiltreValeur(bloc, 'modele', MODELES_SECTION) ?? 'standard',
       };
     }),
+    appel: appel && {
+      titre: lireChaine(appel, 'titre', { max: 140 }) ?? null,
+      texte: lireChaine(appel, 'texte', { max: 300 }) ?? null,
+      bouton: lireChaine(appel, 'bouton', { max: 40 }) ?? null,
+      image_id: lireObjectId(appel, 'image_id') ?? null,
+    },
+    seo_titre: lireChaine(donnees, 'seo_titre', { max: 70 }) ?? null,
+    seo_description: lireChaine(donnees, 'seo_description', { max: 170 }) ?? null,
   };
 }
 

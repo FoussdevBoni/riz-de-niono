@@ -12,7 +12,7 @@ import { EtatVide } from '../../../components/EtatVide';
 import { PastilleStatut } from '../../../components/PastilleStatut';
 import { useRequete } from '../../../hooks/useRequete';
 import { siteGestionService } from '../services/siteGestionService';
-import type { ApparenceSite, ContenuSite, EditorialSite, MediaSite, TypeContenuSite } from '../types/siteTypes';
+import type { ApparenceSite, AppelSite, ContenuSite, EditorialSite, MediaSite, ModeleSectionSite, TypeContenuSite } from '../types/siteTypes';
 import { cheminModule } from '../../../navigation/menusNavigation';
 import { messageErreur } from '../../../utils/erreurs';
 import { formaterDate } from '../../../utils/formatage';
@@ -21,7 +21,19 @@ const PAGES = [
   { slug: 'accueil', titre: 'Accueil' },
   { slug: 'a-propos', titre: 'À propos' },
   { slug: 'activites', titre: 'Nos activités' },
+  { slug: 'produits', titre: 'Nos produits' },
+  { slug: 'actualites', titre: 'Actualités' },
   { slug: 'contact', titre: 'Contact' },
+  { slug: 'devis', titre: 'Demander un devis' },
+  { slug: 'collaboration', titre: 'Collaborer avec nous' },
+];
+
+const MODELES: { valeur: ModeleSectionSite; libelle: string }[] = [
+  { valeur: 'standard', libelle: 'Texte et image' },
+  { valeur: 'activite', libelle: 'Carte d’activité (accueil)' },
+  { valeur: 'demarche', libelle: 'Démarche : une étape par ligne' },
+  { valeur: 'titre_activites', libelle: 'Titre du bloc Activités (accueil)' },
+  { valeur: 'titre_produits', libelle: 'Titre du bloc Produits (accueil)' },
 ];
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -147,6 +159,10 @@ function Editeur({ type, slug, titre, document, medias, rafraichir }: { type: Ty
     changer({ sections: contenu.sections.map((bloc, i) => (i === index ? { ...bloc, ...changement } : bloc)) });
   }
 
+  function changerAppel(changement: Partial<AppelSite>) {
+    changer({ appel: { ...contenu.appel, ...changement } });
+  }
+
   async function executer(action: 'brouillon' | 'publier' | 'retirer') {
     setTravail(true);
     setErreur('');
@@ -204,6 +220,7 @@ function Editeur({ type, slug, titre, document, medias, rafraichir }: { type: Ty
               <ChampFormulaire libelle="Titre de la section" value={section.titre} maxLength={140} required onChange={(event) => changerSection(index, { titre: event.target.value })} />
               <ChoixImage libelle="Image de la section" valeur={section.image_id} medias={medias} onChange={(image_id) => changerSection(index, { image_id })} />
             </div>
+            {type === 'pages' && <ChampSelection libelle="Présentation" value={section.modele ?? 'standard'} onChange={(event) => changerSection(index, { modele: event.target.value as ModeleSectionSite })} options={MODELES} />}
             <label className="champ">
               <span className="champ__libelle">Texte</span>
               <textarea className="champ__saisie" value={section.texte} required rows={6} maxLength={6000} onChange={(event) => changerSection(index, { texte: event.target.value })} />
@@ -220,6 +237,22 @@ function Editeur({ type, slug, titre, document, medias, rafraichir }: { type: Ty
             )}
           </fieldset>
         ))}
+        {type === 'pages' && (
+          <fieldset className="panneau">
+            <legend className="champ__libelle">Appel à l’action en bas de page</legend>
+            <div className="grille-champs">
+              <ChampFormulaire libelle="Titre de l’appel" value={contenu.appel?.titre ?? ''} maxLength={140} onChange={(event) => changerAppel({ titre: event.target.value })} />
+              <ChampFormulaire libelle="Texte du bouton" value={contenu.appel?.bouton ?? ''} maxLength={40} onChange={(event) => changerAppel({ bouton: event.target.value })} />
+              <ChampFormulaire libelle="Texte de l’appel" value={contenu.appel?.texte ?? ''} maxLength={300} onChange={(event) => changerAppel({ texte: event.target.value })} />
+              <ChoixImage libelle="Image de l’appel" valeur={contenu.appel?.image_id} medias={medias} onChange={(image_id) => changerAppel({ image_id })} />
+            </div>
+          </fieldset>
+        )}
+        <fieldset className="panneau">
+          <legend className="champ__libelle">Référencement</legend>
+          <ChampFormulaire libelle="Titre pour les moteurs de recherche" value={contenu.seo_titre ?? ''} maxLength={70} onChange={(event) => changer({ seo_titre: event.target.value })} />
+          <ChampFormulaire libelle="Description pour les moteurs de recherche" value={contenu.seo_description ?? ''} maxLength={170} onChange={(event) => changer({ seo_description: event.target.value })} />
+        </fieldset>
       </fieldset>
       <div className="formulaire__actions">
         {peutSaisir && (

@@ -10,7 +10,7 @@ npm install
 npm run dev   # http://localhost:5173, /api relayé vers http://localhost:3000
 ```
 
-Pour essayer l'application avec les comptes de tests, lancer l'API sur la base de tests (`npm run dev:tests` dans `backend/`). Les identifiants sont dans `backend/.env` (`COMPTE_TEST_*`).
+Pour essayer l'application avec les comptes de tests, lancer l'API sur la base de tests (`npm run dev` dans `backend/`). Les identifiants sont dans `backend/.env` (`COMPTE_TEST_*`).
 
 Contrôles : `npm run typecheck`, `npm run lint` et `npm run build`.
 

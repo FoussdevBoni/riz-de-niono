@@ -4,15 +4,14 @@
 
 | Base | Usage | Écriture par la V2 |
 |---|---|---|
-| `riz_de_niono` | production V1 (Render) | **interdite** hors production V2 validée |
-| `riz_de_niono_tests` | tests V1 | **interdite** |
-| `riz_de_niono_v2_dev` | développement V2 | oui |
-| `riz_de_niono_v2_tests` | tests automatisés V2 (peut être vidée) | oui |
-| `rdn_v2_eph_*` (éphémères, 38 octets max. imposés par Atlas) | vérification des restaurations | oui, éphémère |
+| `riz_de_niono` | base principale (Render) | **interdite** hors production |
+| `riz_de_niono_tests` | développement et tests automatisés | oui |
 
-Garde-fou (lot 0) : hors `NODE_ENV=production`, le backend V2 et ses scripts refusent de se connecter en écriture à une base listée dans `BASES_PROTEGEES` (par défaut `riz_de_niono,riz_de_niono_tests`). Les scripts destructifs exigent en plus que le nom de la base cible corresponde au motif attendu (`_v2_tests`, `rdn_v2_eph_`). Voir 13.
+Deux bases au plus (décision du 2 décembre 2026). Aucune base temporaire n'est créée, sauf liste `BASES_EPHEMERES` définie volontairement.
 
-Les migrations sont jouées d'abord sur `riz_de_niono_v2_dev`, puis sur une **copie** de la production, jamais directement sur la production avant la bascule autorisée.
+Garde-fou (lot 0) : hors `NODE_ENV=production`, le backend V2 et ses scripts refusent de se connecter en écriture à une base listée dans `BASES_PROTEGEES` (par défaut `riz_de_niono`). Les scripts destructifs exigent en plus que le nom de la base cible corresponde au motif attendu (`riz_de_niono_tests`, `rdn_eph_`). Voir 13.
+
+Les migrations sont jouées d'abord sur `riz_de_niono_tests`, puis sur une **copie** de la production, jamais directement sur la production avant la bascule autorisée.
 
 ## 2. Sauvegarde
 
@@ -25,10 +24,10 @@ Script `npm run base:sauvegarder -- --base <nom>` (lot 0) :
 
 Script `npm run base:restaurer -- --source <dossier> --cible <base>` :
 - vérifie les empreintes avant toute écriture ;
-- n'accepte comme cible qu'une base vide et non protégée (ou `--remplacer` sur une base `rdn_v2_eph_` / `_v2_dev`) ;
+- n'accepte comme cible qu'une base vide et non protégée (ou `--remplacer` sur une base `riz_de_niono_tests` ou `rdn_eph_`) ;
 - recrée les index, puis compare les nombres de documents et une empreinte de contenu par collection.
 
-Vérification obligatoire avant chaque migration : sauvegarde, restauration sur une base `rdn_v2_eph_*`, comparaison réussie, suppression de la base éphémère.
+Vérification obligatoire avant chaque migration : sauvegarde, contrôle des empreintes (restauration de vérification seulement si `BASES_EPHEMERES` est définie), comparaison réussie, suppression de la base éphémère.
 
 ## 3. Mécanisme de migration (lot 0)
 

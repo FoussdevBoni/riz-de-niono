@@ -6,7 +6,21 @@ import { model, Schema, type Types } from 'mongoose';
  * messages reçus (contact, collaboration) ; médiathèque publique séparée des justificatifs privés ;
  * apparence du site.
  */
-const sectionSchema = new Schema({ titre: { type: String, required: true }, texte: { type: String, required: true }, image_id: { type: Schema.Types.ObjectId, default: null } }, { _id: false });
+/** Présentation d'une section : bloc courant, carte d'activité, démarche en étapes (une par ligne), titres de blocs de l'accueil. */
+export const MODELES_SECTION = ['standard', 'activite', 'demarche', 'titre_activites', 'titre_produits'] as const;
+export type ModeleSection = (typeof MODELES_SECTION)[number];
+
+const sectionSchema = new Schema(
+  {
+    titre: { type: String, required: true },
+    texte: { type: String, required: true },
+    image_id: { type: Schema.Types.ObjectId, default: null },
+    modele: { type: String, enum: MODELES_SECTION, default: 'standard' },
+  },
+  { _id: false },
+);
+
+const appelSchema = new Schema({ titre: { type: String, default: null }, texte: { type: String, default: null }, bouton: { type: String, default: null }, image_id: { type: Schema.Types.ObjectId, default: null } }, { _id: false });
 
 const contenuSchema = new Schema(
   {
@@ -14,6 +28,9 @@ const contenuSchema = new Schema(
     description: { type: String, default: null },
     image_id: { type: Schema.Types.ObjectId, default: null },
     sections: { type: [sectionSchema], default: [] },
+    appel: { type: appelSchema, default: null },
+    seo_titre: { type: String, default: null },
+    seo_description: { type: String, default: null },
   },
   { _id: false },
 );
@@ -22,6 +39,14 @@ export interface SectionContenu {
   titre: string;
   texte: string;
   image_id?: Types.ObjectId | string | null;
+  modele?: ModeleSection;
+}
+
+export interface AppelContenu {
+  titre?: string | null;
+  texte?: string | null;
+  bouton?: string | null;
+  image_id?: Types.ObjectId | string | null;
 }
 
 export interface ContenuSite {
@@ -29,9 +54,12 @@ export interface ContenuSite {
   description?: string | null;
   image_id?: Types.ObjectId | string | null;
   sections: SectionContenu[];
+  appel?: AppelContenu | null;
+  seo_titre?: string | null;
+  seo_description?: string | null;
 }
 
-export const PAGES_SITE = ['accueil', 'a-propos', 'activites', 'contact'] as const;
+export const PAGES_SITE = ['accueil', 'a-propos', 'activites', 'produits', 'actualites', 'contact', 'devis', 'collaboration'] as const;
 
 const editorial = () =>
   new Schema(

@@ -169,7 +169,7 @@ export async function comparerAuManifeste(db: Db, manifeste: Manifeste): Promise
 }
 
 /**
- * Restaure une sauvegarde dans une base V2 (développement, tests ou éphémère).
+ * Restaure une sauvegarde dans la base de tests ou une base éphémère.
  * La base cible doit être vide, sauf remplacer=true (ses collections sont alors supprimées).
  */
 export async function restaurerSauvegarde(options: {

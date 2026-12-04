@@ -25,7 +25,7 @@ async function copier(): Promise<void> {
   const source = configuration.mongodbBaseTests;
   const cible = configuration.mongodbBase;
   if (source === cible) throw new Error(`Base source et base cible identiques (${cible}).`);
-  // Hors production, la cible vidée ne peut être qu'une base V2 (garde-fou, docs/v2/09-migration.md).
+  // Hors production, la cible vidée ne peut être que la base de tests (garde-fou, docs/v2/09-migration.md).
   if (configuration.environnement !== 'production') verifierBaseInscriptible(cible);
   const confirme = process.argv.includes('--confirmer');
 

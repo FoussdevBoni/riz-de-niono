@@ -2,7 +2,7 @@ import { Route, Routes, useLocation } from 'react-router';
 import { useEffect } from 'react';
 import { Site, descriptionPage, titrePage } from '../pages/Site';
 import { usePageSite } from '../hooks/usePageSite';
-import { pages } from '../services/donnees';
+import { pageParDefaut, pages } from '../services/donnees';
 import type { ApiSite, PageSite } from '../types/site';
 
 export function RoutesSite({ api, initial }: { api?: ApiSite; initial: PageSite | null }) {
@@ -17,14 +17,16 @@ export function RoutesSite({ api, initial }: { api?: ApiSite; initial: PageSite 
 
 function PageCourante({ api, initial }: { api?: ApiSite; initial: PageSite | null }) {
   const { pathname, search } = useLocation();
-  const { data: page = null, isError } = usePageSite(pathname, search, api, initial);
+  const { data } = usePageSite(pathname, search, api, initial);
+  const page = data ?? pageParDefaut(new URL(pathname + search, 'https://site.invalid'));
   useEffect(() => {
-    if (!page) return;
     document.title = titrePage(page) + ' | ' + (page.entreprise?.nom || 'Riz de Niono');
     document.querySelector('meta[name="description"]')?.setAttribute('content', descriptionPage(page));
+    const logo = page.entreprise?.apparence?.logo?.url;
+    if (logo?.startsWith('https://res.cloudinary.com/')) document.querySelector('link[rel="icon"]')?.setAttribute('href', logo);
     if (page.produit?.slug && pathname.replace(/\/$/, '') !== '/produits/' + page.produit.slug) {
       window.location.replace('/produits/' + page.produit.slug);
     }
   }, [page, pathname]);
-  return <Site key={pathname + search} page={page} api={api} erreur={isError ? 'Site momentanément indisponible. Réessayez dans quelques instants.' : undefined} />;
+  return <Site key={pathname + search} page={page} api={api} />;
 }

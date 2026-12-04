@@ -1,10 +1,10 @@
 /**
  * Commandes de migration (docs/v2/09-migration.md §3).
  *
- *   npm run migrations:etat -- --base riz_de_niono_v2_dev
- *   npm run migrations:appliquer -- --base riz_de_niono_v2_dev              (simulation)
- *   npm run migrations:appliquer -- --base riz_de_niono_v2_dev --confirmer  (écriture)
- *   npm run migrations:reprendre -- --base riz_de_niono_v2_dev --migration 003-nom
+ *   npm run migrations:etat -- --base riz_de_niono_tests
+ *   npm run migrations:appliquer -- --base riz_de_niono_tests              (simulation)
+ *   npm run migrations:appliquer -- --base riz_de_niono_tests --confirmer  (écriture)
+ *   npm run migrations:reprendre -- --base riz_de_niono_tests --migration 003-nom
  *
  * --base est obligatoire et doit être identique à MONGODB_BASE : la base visée est ainsi vérifiée
  * explicitement avant toute action. Le garde-fou refuse les bases protégées hors production.

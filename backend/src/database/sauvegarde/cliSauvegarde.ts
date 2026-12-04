@@ -1,8 +1,8 @@
 /**
  * Commandes de sauvegarde (docs/v2/09-migration.md §2 et docs/v2/13-lot-0-fondations.md).
  *
- *   npm run base:sauvegarder -- --base riz_de_niono_v2_dev        (lectures seules, toute base)
- *   npm run base:restaurer -- --source <dossier> --cible riz_de_niono_v2_dev [--remplacer]
+ *   npm run base:sauvegarder -- --base riz_de_niono_tests        (lectures seules, toute base)
+ *   npm run base:restaurer -- --source <dossier> --cible riz_de_niono_tests [--remplacer]
  *   npm run base:verifier-sauvegarde -- --source <dossier>
  *        restaure dans une base éphémère, compare au manifeste, puis supprime la base éphémère.
  *
@@ -71,7 +71,7 @@ async function principal(): Promise<void> {
 
     if (commande === 'verifier') {
       const source = resolve(exiger('source'));
-      const cible = nomBaseEphemere('verification');
+      const cible = nomBaseEphemere();
       console.log(`Vérification de ${source} par restauration dans « ${cible} »…`);
       try {
         await supprimerBaseEphemere(client.db(cible));

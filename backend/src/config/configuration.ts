@@ -30,20 +30,17 @@ export const configuration = {
   port: Number(lireVariable('PORT', '3000')),
   /** Chaîne de connexion MongoDB Atlas, sans nom de base. */
   mongodbUri: lireVariable('MONGODB_URI'),
-  /** Base de l'application ; l'option --base-tests (npm run dev:tests) ouvre la base de tests. */
-  mongodbBase: process.argv.includes('--base-tests')
-    ? lireVariable('MONGODB_BASE_TESTS', 'riz_de_niono_v2_tests')
-    : lireVariable('MONGODB_BASE', 'riz_de_niono_v2_dev'),
-  /** Base réservée aux tests, sur le même cluster Atlas. */
-  mongodbBaseTests: lireVariable('MONGODB_BASE_TESTS', 'riz_de_niono_v2_tests'),
   /**
-   * Bases de la V1 (production et tests) : hors production, la V2 refuse de s'y connecter
-   * (voir database/gardeFouBases.ts et docs/v2/09-migration.md).
+   * Deux bases au plus : riz_de_niono (principale, MONGODB_BASE en production) et riz_de_niono_tests
+   * (développement et tests automatisés).
    */
-  basesProtegees: lireListe('BASES_PROTEGEES', 'riz_de_niono,riz_de_niono_tests'),
+  mongodbBase: lireVariable('MONGODB_BASE', 'riz_de_niono_tests'),
+  mongodbBaseTests: lireVariable('MONGODB_BASE_TESTS', 'riz_de_niono_tests'),
+  /** Base principale : hors production, l'application refuse de s'y connecter (voir database/gardeFouBases.ts). */
+  basesProtegees: lireListe('BASES_PROTEGEES', 'riz_de_niono'),
   /**
-   * Liste fixe de bases éphémères (rdn_v2_eph_*), pour un utilisateur Atlas limité à des bases nommées
-   * (rôle readWrite par base). Vide : noms aléatoires (utilisateur avec droits plus larges).
+   * Bases temporaires (rdn_eph_*) des tests de sauvegarde et de migration. Vide (par défaut) : aucune base
+   * temporaire n'est créée et ces tests sont ignorés.
    */
   basesEphemeres: lireListe('BASES_EPHEMERES', ''),
   /** Levée volontaire et ponctuelle du garde-fou (« oui »), pour une opération décidée explicitement. */

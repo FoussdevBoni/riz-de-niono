@@ -5,7 +5,7 @@
 | Type | Outil | Contenu |
 |---|---|---|
 | Unitaires | `node:test` | conversions de format en décimal, CMP et parts connue/provisoire/inconnue, plus fort reste, normalisation E.164, score de rapprochement, numérotation, messages du journal, garde-fou des bases, CSRF |
-| Intégration | `node:test` + Atlas (`riz_de_niono_v2_tests`) | chaque route nouvelle ou modifiée ; les ~126 cas V1 rejoués en **non-régression**, adaptés seulement là où une règle change volontairement (documenté dans le test) |
+| Intégration | `node:test` + Atlas (`riz_de_niono_tests`) | chaque route nouvelle ou modifiée ; les ~126 cas V1 rejoués en **non-régression**, adaptés seulement là où une règle change volontairement (documenté dans le test) |
 | Transactionnels | idem | panne simulée au milieu d'une saisie combinée : aucune écriture partielle |
 | Concurrence | `Promise.all` | voir §3 |
 | Migration | base de test + jeu V1 copié | migration jouée deux fois, invariants, restauration |

@@ -27,6 +27,7 @@ const chemins = [...Object.keys(pages), ...sitemap.produits.map((slug) => '/prod
 const echapper = (texte: string) => String(texte).replace(/[&<>"]/g, (caractere) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[caractere as '&' | '<' | '>' | '"']);
 for (const chemin of chemins) {
   const page = await lirePage(new URL(chemin, origine), api);
+  if (page.indisponible) throw new Error(`API indisponible pendant le pré-rendu de ${chemin}.`);
   if (page.introuvable) continue;
   const titre = echapper(titrePage(page) + ' | ' + (page.entreprise?.nom || 'Riz de Niono'));
   const description = echapper(descriptionPage(page));

@@ -11,7 +11,6 @@ npm install
 npm run mongo:verifier   # connexion et transaction sur la base de tests
 npm run comptes:tests    # compte administrateur et compte limité dans la base de tests
 npm run dev              # http://localhost:3000/api/v1
-npm run dev:tests        # même API sur la base de tests (comptes COMPTE_TEST_*), pour essayer le frontend
 ```
 
 `npm test` exécute les tests d'intégration : services Email et Média, authentification, puis référentiels de production sur la base de tests Atlas. Chaque suite se lance aussi seule : `npm run test:services`, `npm run test:auth`, `npm run test:referentiels`, `npm run test:production-stock`, `npm run test:achats`, `npm run test:transformation`, `npm run test:commercialisation`, `npm run test:inventaires-depenses`, `npm run test:consultations`. `npm test` les exécute successivement (`--test-concurrency=1`). Ne pas lancer deux suites Atlas en parallèle : chacune supprime à la fin les comptes de test qu'elle a créés. Les identifiants des comptes de tests sont dans `.env` (variables `COMPTE_TEST_*`).
@@ -33,8 +32,8 @@ Les SDK Resend et Cloudinary ne sont importés que dans ces modules ; ESLint blo
 
 Un même cluster Atlas héberge deux bases, créées automatiquement à la première écriture :
 
-- `MONGODB_BASE` (`riz_de_niono`) : la base de l'application ;
-- `MONGODB_BASE_TESTS` (`riz_de_niono_tests`) : la base des tests, qui peut être vidée à tout moment.
+- `riz_de_niono` : la base principale (`MONGODB_BASE` en production) ;
+- `riz_de_niono_tests` : développement et tests (`MONGODB_BASE` en local et `MONGODB_BASE_TESTS`).
 
 Côté Atlas : créer un utilisateur de base de données avec le rôle `readWrite` sur ces deux bases, puis autoriser l'adresse IP du poste dans **Network Access**. Atlas fonctionne en replica set : les transactions de validation sont disponibles sans configuration supplémentaire.
 

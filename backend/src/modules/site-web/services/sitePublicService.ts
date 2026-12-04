@@ -86,12 +86,15 @@ function contenuPublic(contenu: ContenuSite, images: Map<string, { url: string; 
     titre: contenu.titre,
     description: contenu.description ?? null,
     image: image(contenu.image_id),
-    sections: contenu.sections.map((section) => ({ titre: section.titre, texte: section.texte, image: image(section.image_id) })),
+    sections: contenu.sections.map((section) => ({ titre: section.titre, texte: section.texte, modele: section.modele ?? 'standard', image: image(section.image_id) })),
+    appel: contenu.appel ? { titre: contenu.appel.titre ?? null, texte: contenu.appel.texte ?? null, bouton: contenu.appel.bouton ?? null, image: image(contenu.appel.image_id) } : null,
+    seo_titre: contenu.seo_titre ?? null,
+    seo_description: contenu.seo_description ?? null,
   };
 }
 
 async function contenuAvecImages(contenu: ContenuSite) {
-  const ids = [contenu.image_id, ...contenu.sections.map((section) => section.image_id)].filter(Boolean);
+  const ids = [contenu.image_id, contenu.appel?.image_id, ...contenu.sections.map((section) => section.image_id)].filter(Boolean);
   return contenuPublic(contenu, await imagesParId(ids));
 }
 

@@ -1,7 +1,7 @@
 /**
  * Tests du lot 0 (docs/v2/13-lot-0-fondations.md) : garde-fou des bases, sauvegarde et restauration,
- * mécanisme de migration. Toutes les écritures ont lieu dans des bases éphémères
- * rdn_v2_eph_*, supprimées à la fin.
+ * mécanisme de migration. Les tests qui écrivent exigent des bases temporaires (BASES_EPHEMERES) ;
+ * sans elles, ils sont ignorés et aucune base n'est créée.
  * Utilisation : npm run test:fondations
  */
 import assert from 'node:assert/strict';
@@ -38,10 +38,11 @@ const { Decimal128, ObjectId } = mongoose.mongo;
 let client: mongoose.mongo.MongoClient;
 let dossierTemporaire: string;
 const basesCreees: string[] = [];
+const sansBaseTemporaire = configuration.basesEphemeres.length ? false : 'BASES_EPHEMERES vide : aucune base temporaire';
 
 /** Base éphémère vide (vidée au préalable : indispensable avec une liste fixe BASES_EPHEMERES). */
-async function baseEphemere(usage: string): Promise<mongoose.mongo.Db> {
-  const nom = nomBaseEphemere(usage);
+async function baseEphemere(): Promise<mongoose.mongo.Db> {
+  const nom = nomBaseEphemere();
   basesCreees.push(nom);
   const db = client.db(nom);
   await supprimerBaseEphemere(db);
@@ -67,14 +68,14 @@ after(async () => {
 describe('Garde-fou des bases', () => {
   const developpement: ContexteGardeFou = {
     environnement: 'development',
-    basesProtegees: ['riz_de_niono', 'riz_de_niono_tests'],
+    basesProtegees: ['riz_de_niono'],
     autoriserBaseProtegee: false,
   };
 
-  it('refuse la production et les tests V1 hors production', () => {
+  it('refuse la base principale hors production', () => {
     assert.throws(() => verifierConnexionAutorisee('riz_de_niono', developpement), /base protégée/);
-    assert.throws(() => verifierConnexionAutorisee('riz_de_niono_tests', { ...developpement, environnement: 'test' }), /base protégée/);
-    assert.doesNotThrow(() => verifierConnexionAutorisee('riz_de_niono_v2_dev', developpement));
+    assert.throws(() => verifierConnexionAutorisee('riz_de_niono', { ...developpement, environnement: 'test' }), /base protégée/);
+    assert.doesNotThrow(() => verifierConnexionAutorisee('riz_de_niono_tests', developpement));
   });
 
   it('autorise la base de production en production ou sur levée explicite', () => {
@@ -82,35 +83,34 @@ describe('Garde-fou des bases', () => {
     assert.doesNotThrow(() => verifierConnexionAutorisee('riz_de_niono', { ...developpement, autoriserBaseProtegee: true }));
   });
 
-  it("n'accepte pour les écritures en masse que les bases V2 et ne supprime que les éphémères", () => {
+  it("n'accepte pour les écritures en masse que la base de tests et ne supprime que les éphémères", () => {
     assert.throws(() => verifierBaseInscriptible('riz_de_niono', developpement), /protégée/);
     assert.throws(() => verifierBaseInscriptible('autre_base', developpement), /seules/);
-    assert.doesNotThrow(() => verifierBaseInscriptible('riz_de_niono_v2_dev', developpement));
-    assert.throws(() => verifierBaseSupprimable('riz_de_niono_v2_dev', developpement), /éphémère/);
-    assert.doesNotThrow(() => verifierBaseSupprimable('rdn_v2_eph_essai_abc123', developpement));
+    assert.doesNotThrow(() => verifierBaseInscriptible('riz_de_niono_tests', developpement));
+    assert.throws(() => verifierBaseSupprimable('riz_de_niono_tests', developpement), /éphémère/);
+    assert.doesNotThrow(() => verifierBaseSupprimable('rdn_eph_essai_abc123', developpement));
   });
 
-  it("n'accepte pour les tests qu'une base « _tests » distincte de la base de l'application", () => {
-    assert.throws(() => verifierBaseDeTests('riz_de_niono_tests', 'riz_de_niono_v2_dev', developpement), /protégée/);
-    assert.throws(() => verifierBaseDeTests('riz_de_niono_v2_dev', 'riz_de_niono_v2_dev', developpement), /_tests/);
-    assert.throws(() => verifierBaseDeTests('riz_de_niono_v2_tests', 'riz_de_niono_v2_tests', developpement), /application/);
-    assert.doesNotThrow(() => verifierBaseDeTests('riz_de_niono_v2_tests', 'riz_de_niono_v2_dev', developpement));
+  it("n'accepte pour les tests qu'une base « _tests » non protégée", () => {
+    assert.throws(() => verifierBaseDeTests('riz_de_niono', developpement), /protégée/);
+    assert.throws(() => verifierBaseDeTests('autre_base', developpement), /_tests/);
+    assert.doesNotThrow(() => verifierBaseDeTests('riz_de_niono_tests', developpement));
   });
 
-  it('la configuration de ce poste vise des bases V2 non protégées', () => {
+  it('la configuration de ce poste vise la base de tests, non protégée', () => {
     assert.equal(estBaseProtegee(configuration.mongodbBase), false, configuration.mongodbBase);
     assert.equal(estBaseProtegee(configuration.mongodbBaseTests), false, configuration.mongodbBaseTests);
-    assert.match(configuration.mongodbBaseTests, /_v2_tests$/);
+    assert.match(configuration.mongodbBaseTests, /_tests$/);
   });
 });
 
-describe('Sauvegarde et restauration', () => {
+describe('Sauvegarde et restauration', { skip: sansBaseTemporaire }, () => {
   let source: mongoose.mongo.Db;
   let dossierSauvegarde: string;
   const idProduit = new ObjectId();
 
   before(async () => {
-    source = await baseEphemere('source');
+    source = await baseEphemere();
     await source.collection('produits').insertMany([
       { _id: idProduit, code: 'RIZ-BLANC', prix: Decimal128.fromString('12500.50'), cree_at: new Date('2026-11-30T08:00:00Z'), tags: ['vrac'] },
       { _id: new ObjectId(), code: 'PADDY', prix: Decimal128.fromString('0'), cree_at: new Date('2026-11-29T08:00:00Z'), details: { humidite: 14 } },
@@ -126,7 +126,7 @@ describe('Sauvegarde et restauration', () => {
   });
 
   it('restaure à l’identique (types, index, empreintes) dans une base éphémère', async () => {
-    const cible = await baseEphemere('restauration');
+    const cible = await baseEphemere();
     const rapport = await restaurerSauvegarde({ db: cible, dossier: dossierSauvegarde });
     assert.equal(rapport.conforme, true, JSON.stringify(rapport));
     const produit = await cible.collection('produits').findOne({ _id: idProduit });
@@ -138,7 +138,7 @@ describe('Sauvegarde et restauration', () => {
   });
 
   it('refuse une base cible non vide sans --remplacer, et remplace sur demande', async () => {
-    const cible = await baseEphemere('remplacement');
+    const cible = await baseEphemere();
     await cible.collection('autre').insertOne({ x: 1 });
     await assert.rejects(restaurerSauvegarde({ db: cible, dossier: dossierSauvegarde }), /pas vide/);
     const rapport = await restaurerSauvegarde({ db: cible, dossier: dossierSauvegarde, remplacer: true });
@@ -146,9 +146,8 @@ describe('Sauvegarde et restauration', () => {
     assert.equal(await cible.collection('autre').countDocuments(), 0);
   });
 
-  it('refuse de restaurer dans une base protégée ou hors V2, sans rien écrire', async () => {
+  it('refuse de restaurer dans une base protégée, sans rien écrire', async () => {
     await assert.rejects(restaurerSauvegarde({ db: client.db('riz_de_niono'), dossier: dossierSauvegarde }), /protégée/);
-    await assert.rejects(restaurerSauvegarde({ db: client.db('riz_de_niono_tests'), dossier: dossierSauvegarde }), /protégée/);
   });
 
   it('détecte un fichier altéré avant toute écriture', async () => {
@@ -156,7 +155,7 @@ describe('Sauvegarde et restauration', () => {
     try {
       const { dossier } = await sauvegarderBase({ db: source, dossierRacine: altere });
       await appendFile(join(dossier, 'produits.jsonl'), '{"_id":{"$oid":"000000000000000000000000"}}\n');
-      const cible = await baseEphemere('altere');
+      const cible = await baseEphemere();
       await assert.rejects(restaurerSauvegarde({ db: cible, dossier }), /altérés/);
       assert.equal((await cible.listCollections().toArray()).length, 0);
     } finally {
@@ -165,7 +164,7 @@ describe('Sauvegarde et restauration', () => {
   });
 });
 
-describe('Mécanisme de migration', () => {
+describe('Mécanisme de migration', { skip: sansBaseTemporaire }, () => {
   function migrationAjout(identifiant: string, valeur = 1): Migration {
     return {
       identifiant,
@@ -183,7 +182,7 @@ describe('Mécanisme de migration', () => {
   }
 
   it('simule sans rien écrire, applique dans l’ordre, puis ne rejoue jamais', async () => {
-    const db = await baseEphemere('migrations');
+    const db = await baseEphemere();
     const liste = [migrationAjout('002-second'), migrationAjout('001-premier')];
 
     const simulation = await executerMigrations({ db, migrations: liste, confirmer: false, journal: () => undefined });
@@ -202,7 +201,7 @@ describe('Mécanisme de migration', () => {
   });
 
   it('bloque une migration appliquée dont le code a changé', async () => {
-    const db = await baseEphemere('empreinte');
+    const db = await baseEphemere();
     await executerMigrations({ db, migrations: [migrationAjout('001-premier')], confirmer: true, journal: () => undefined });
     const modifiee: Migration = { ...migrationAjout('001-premier'), appliquer: async () => ({ modifie: true }) };
     assert.notEqual(empreinteMigration(modifiee), empreinteMigration(migrationAjout('001-premier')));
@@ -211,7 +210,7 @@ describe('Mécanisme de migration', () => {
   });
 
   it('enregistre un échec, bloque les suivantes, puis reprend après correction', async () => {
-    const db = await baseEphemere('echec');
+    const db = await baseEphemere();
     const enEchec: Migration = { identifiant: '001-echec', description: 'Échoue', appliquer: async () => { throw new Error('panne simulée'); } };
     await assert.rejects(
       executerMigrations({ db, migrations: [enEchec, migrationAjout('002-suivante')], confirmer: true, journal: () => undefined }),
@@ -229,7 +228,7 @@ describe('Mécanisme de migration', () => {
   });
 
   it('refuse une seconde exécution simultanée (verrou)', async () => {
-    const db = await baseEphemere('verrou');
+    const db = await baseEphemere();
     const lente: Migration = {
       identifiant: '001-lente',
       description: 'Lente',
@@ -250,7 +249,7 @@ describe('Mécanisme de migration', () => {
   });
 
   it('refuse un identifiant mal formé ou en double', async () => {
-    const db = await baseEphemere('identifiants');
+    const db = await baseEphemere();
     await assert.rejects(executerMigrations({ db, migrations: [migrationAjout('premier')], confirmer: false, journal: () => undefined }), /invalide/);
     await assert.rejects(
       executerMigrations({ db, migrations: [migrationAjout('001-a'), migrationAjout('001-a')], confirmer: false, journal: () => undefined }),
@@ -259,8 +258,8 @@ describe('Mécanisme de migration', () => {
   });
 });
 
-it('reprend les retours fournisseurs V2 sans stock ni doublon', async () => {
-  const db = await baseEphemere('migrations');
+it('reprend les retours fournisseurs V2 sans stock ni doublon', { skip: sansBaseTemporaire }, async () => {
+  const db = await baseEphemere();
   const [source, cible, fournisseur, avoir, remboursement, actif, annule] =
     Array.from({ length: 7 }, () => new ObjectId());
   const date = new Date('2026-06-01T12:00:00Z');
